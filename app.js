@@ -211,18 +211,68 @@ function videosSection(m){
   html += `</div></section>`;
   return html;
 }
-function wireVideos(){
-  app.querySelectorAll("[data-video]").forEach(btn=>btn.addEventListener("click", ()=>{
+function wireVideos(root){
+  (root||app).querySelectorAll("[data-video]").forEach(btn=>btn.addEventListener("click", ()=>{
     const id = btn.dataset.video, title = btn.dataset.title;
     const item = btn.closest("[data-video-item]");
     if(!item) return;
     const pod = document.getElementById("pod");
     if(pod && !pod.paused){ pod.pause(); const pb=document.getElementById("playBtn"); if(pb) pb.innerHTML=ic("play",30); }
-    item.innerHTML = `<div class="video-embed"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${esc(title)} — Banco Central do Brasil" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    // Player limpo a pedido do Antônio: só o vídeo e play/pause ao tocar.
+    // controls=0 esconde barra/CC/engrenagem; rel=0 + voltar à miniatura no
+    // fim evitam sugestões; cc_load_policy=0 sem legenda automática.
+    const params = "autoplay=1&controls=0&rel=0&modestbranding=1&iv_load_policy=3&cc_load_policy=0&disablekb=1&fs=0&playsinline=1&enablejsapi=1";
+    item.innerHTML = `<div class="video-embed">
+        <iframe src="https://www.youtube-nocookie.com/embed/${id}?${params}" title="${esc(title)} — Banco Central do Brasil" loading="lazy" allow="accelerometer; autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <button class="video-toggle" aria-label="Pausar vídeo"><span class="video-toggle-icon">${ic("pause",34)}</span></button>
+      </div>
       <p class="video-title playing">${esc(title)}</p>`;
     state.watchedVideos = state.watchedVideos || [];
     if(!state.watchedVideos.includes(id)){ state.watchedVideos.push(id); save(); }
     snapshotSession();
+    const iframe = item.querySelector("iframe");
+    const toggle = item.querySelector(".video-toggle");
+    const icon = item.querySelector(".video-toggle-icon");
+    let playing = true, flashTimer = null;
+    const flash = name=>{
+      icon.innerHTML = ic(name,34);
+      icon.classList.remove("show"); void icon.offsetWidth; icon.classList.add("show");
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(()=>{ if(playing) icon.classList.remove("show"); }, 600);
+    };
+    const command = func=>{
+      try{ iframe.contentWindow.postMessage(JSON.stringify({event:"command",func,args:""}), "https://www.youtube-nocookie.com"); }catch(e){}
+    };
+    flash("pause");
+    toggle.addEventListener("click", ()=>{
+      playing = !playing;
+      command(playing ? "playVideo" : "pauseVideo");
+      toggle.setAttribute("aria-label", playing ? "Pausar vídeo" : "Continuar vídeo");
+      flash(playing ? "play" : "pause");
+      if(!playing){ clearTimeout(flashTimer); icon.innerHTML = ic("play",34); icon.classList.add("show"); }
+    });
+    // Escuta o estado do player: ao terminar, volta pra miniatura (sem tela
+    // de sugestões do YouTube) mantendo o selo Assistido.
+    const onMsg = e=>{
+      if(!/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
+      if(e.source !== iframe.contentWindow) return;
+      let data; try{ data = typeof e.data==="string" ? JSON.parse(e.data) : e.data; }catch(err){ return; }
+      const st = data && data.info && typeof data.info.playerState==="number" ? data.info.playerState : null;
+      if(st===0){
+        window.removeEventListener("message", onMsg);
+        item.innerHTML = `<button class="video-card" data-video="${id}" data-title="${esc(title)}" aria-label="Assistir de novo: ${esc(title)}">
+          <span class="video-thumb"><img src="https://img.youtube.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy">
+          <span class="video-play">${ic("play",26)}</span>
+          <span class="video-seen">${ic("check",16)} Assistido</span></span>
+          <span class="video-title">${esc(title)}</span></button>`;
+        wireVideos(item);
+      } else if(st===1 && !playing){ playing=true; }
+      else if(st===2 && playing){ /* pausa externa: mantém ícone de play */ playing=false; icon.innerHTML=ic("play",34); icon.classList.add("show"); }
+    };
+    window.addEventListener("message", onMsg);
+    iframe.addEventListener("load", ()=>{
+      try{ iframe.contentWindow.postMessage(JSON.stringify({event:"listening",id:id,channel:"widget"}), "https://www.youtube-nocookie.com"); }catch(e){}
+    });
   }));
 }
 
