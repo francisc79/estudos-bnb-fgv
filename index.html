@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estudos BNB FGV</title>
+<meta name="description" content="App de estudos para o concurso do Banco do Nordeste (FGV), Analista Bancário: trilha em fases, questões estilo FGV, podcast por tema e simulado.">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img src="icons/icon-192.png" alt="" class="brand-icon"><div><strong>Estudos BNB FGV</strong><span>Analista Bancário</span></div></div>
+  <button id="installBtn" class="install-btn" hidden>Instalar app</button>
+</header>
+<main id="app" aria-live="polite"></main>
+<nav class="bottombar">
+  <button data-nav="home" class="nav-btn active">🏠<span>Trilha</span></button>
+  <button data-nav="errors" class="nav-btn">📕<span>Erros</span></button>
+  <button data-nav="simulado" class="nav-btn">⏱️<span>Simulado</span></button>
+</nav>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
