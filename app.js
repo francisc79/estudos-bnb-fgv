@@ -8,11 +8,15 @@ let quiz = null; // {kind:'module'|'errors'|'simulado', moduleId, items:[{mid,qi
 function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
     s.session = s.session || null; s.audio = s.audio || {}; s.watchedVideos = s.watchedVideos || [];
+    s.updatedAt = s.updatedAt || 0;
     return s;
   }}catch(e){}
-  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}, watchedVideos:[]};
+  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0};
 }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  scheduleSync();
+}
 // --- Persistência exata da sessão (retomar de onde parou) ---
 function quizElapsedMs(){
   if(!quiz) return 0;
@@ -29,6 +33,7 @@ function snapshotSession(){
     result: prev.result || null,
     savedAt: Date.now()
   };
+  state.updatedAt = Date.now();
   const audio = document.getElementById("pod");
   if(audio && view.name==="module"){
     state.audio = state.audio || {};
@@ -87,6 +92,9 @@ const ICONS = {
   "trophy": '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  "refresh-cw": '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  "cloud": '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   "clapperboard": '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'
 };
 function ic(name, size){
@@ -115,7 +123,7 @@ function renderHome(){
     <div class="progress-wrap"><div class="progress-label"><span>${doneCount} de ${MODULES.length} fases concluídas</span><span>${pct}%</span></div>
     <div class="progress"><div style="width:${pct}%"></div></div></div>
     <p class="days-line">${ic("flame",20)} ${state.days.length} dia(s) de estudo registrados</p></section>
-    <div class="notice">${ic("megaphone",22)}<div><strong>Edital ainda não saiu.</strong> Contrato com a FGV assinado em 23/12/2026 e prova prevista para o 1º semestre de 2027. Quem estuda agora chega na frente.</div></div>`;
+    <div class="notice">${ic("megaphone",22)}<div><strong>Edital ainda não saiu.</strong> Contrato com a FGV assinado em 23/12/2026 e prova prevista para o 1º semestre de 2027. Quem estuda agora chega na frente.</div></div>` + syncSection();
   MODULES.forEach((m,i)=>{
     const st = modState(m.id), unlocked = isUnlocked(i);
     const cls = st.done ? "done" : (unlocked ? "current" : "locked");
@@ -136,6 +144,7 @@ function renderHome(){
   app.querySelectorAll("[data-module]").forEach(b=>b.addEventListener("click",()=>renderModule(b.dataset.module)));
   const sim = document.getElementById("simCard");
   if(sim && allDone()) sim.addEventListener("click", renderSimuladoHome);
+  wireSync();
   window.scrollTo(0,0); snapshotSession();
 }
 
@@ -496,6 +505,272 @@ document.addEventListener("touchend", ()=>{ tryFullscreen(); }, {passive:true});
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
+
+// --- Sincronização gratuita entre aparelhos (Supabase, sem conta) ---
+// Um código gerado num aparelho (ex.: BNB-AB3K-9XYZ) conecta os outros.
+// Sem código conectado, o app continua 100% local, como sempre foi.
+// O código nunca vai para o servidor em texto puro na tabela: o banco
+// guarda só o hash SHA-256 dele (ver supabase-estudos-sync.sql).
+const SYNC_URL = "https://wuvchbnmgiqkgusctofi.supabase.co";
+const SYNC_KEY = "sb_publishable_BRJP7Qw2UbRZ-Tvp1O4RCQ_-5u5YILs";
+const SYNC_CODE_KEY = "estudos-bnb-sync-code";
+let syncStatus = "off"; // off | idle | syncing | offline | error
+let syncTimer = null;
+let applyingRemote = false;
+let lastPushedKey = "";
+
+function syncCode(){
+  try{ return localStorage.getItem(SYNC_CODE_KEY) || ""; }catch(e){ return ""; }
+}
+function setSyncCode(code){
+  try{
+    if(code) localStorage.setItem(SYNC_CODE_KEY, code);
+    else localStorage.removeItem(SYNC_CODE_KEY);
+  }catch(e){}
+}
+function normalizeSyncCode(raw){
+  return String(raw||"").trim().toUpperCase().replace(/\s+/g,"");
+}
+function generateSyncCode(){
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem I, L, O, 0, 1
+  const bytes = new Uint8Array(8);
+  (window.crypto || {}).getRandomValues ? crypto.getRandomValues(bytes)
+    : bytes.forEach((_,i)=>bytes[i]=Math.floor(Math.random()*256));
+  const chars = [...bytes].map(b=>alphabet[b % alphabet.length]).join("");
+  return `BNB-${chars.slice(0,4)}-${chars.slice(4)}`;
+}
+async function syncRpc(name, body){
+  const res = await fetch(`${SYNC_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      "apikey": SYNC_KEY,
+      "Authorization": `Bearer ${SYNC_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body),
+    keepalive: true
+  });
+  if(!res.ok) throw new Error("sync http " + res.status);
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+// Mesclagem sem perder progresso: fases concluídas e melhores resultados
+// nunca voltam atrás, erros/dias/vídeos assistidos são união, e a rodada
+// em andamento (session) vale a do aparelho que salvou por último.
+function mergeStates(local, remote){
+  if(!remote) return local;
+  const newer = (remote.updatedAt||0) > (local.updatedAt||0) ? remote : local;
+  const merged = {
+    modules: {},
+    errors: [...new Set([...(local.errors||[]), ...(remote.errors||[])])],
+    simulado: null,
+    days: [...new Set([...(local.days||[]), ...(remote.days||[])])].sort(),
+    session: newer.session || local.session || remote.session || null,
+    audio: {...(local.audio||{}), ...(remote.audio||{}), ...(newer.audio||{})},
+    watchedVideos: [...new Set([...(local.watchedVideos||[]), ...(remote.watchedVideos||[])])],
+    updatedAt: Math.max(local.updatedAt||0, remote.updatedAt||0)
+  };
+  const ids = new Set([...Object.keys(local.modules||{}), ...Object.keys(remote.modules||{})]);
+  ids.forEach(id=>{
+    const a = (local.modules||{})[id] || {best:0, done:false, attempts:0};
+    const b = (remote.modules||{})[id] || {best:0, done:false, attempts:0};
+    merged.modules[id] = {
+      best: Math.max(a.best||0, b.best||0),
+      done: !!(a.done || b.done),
+      attempts: Math.max(a.attempts||0, b.attempts||0)
+    };
+  });
+  const sims = [local.simulado, remote.simulado].filter(Boolean);
+  merged.simulado = sims.length
+    ? sims.sort((x,y)=>String(y.at||"").localeCompare(String(x.at||"")))[0]
+    : null;
+  return merged;
+}
+function syncPayloadKey(st){
+  // Chave para não enviar à toa: ignora rolagem e relógio da sessão.
+  const clone = JSON.parse(JSON.stringify(st));
+  if(clone.session){ delete clone.session.scrollY; delete clone.session.savedAt; }
+  delete clone.updatedAt;
+  return JSON.stringify(clone);
+}
+function setSyncStatus(status){
+  syncStatus = status;
+  const el = document.getElementById("syncStatus");
+  if(el) el.innerHTML = syncStatusHtml();
+}
+function syncStatusHtml(){
+  if(!syncCode()) return "";
+  if(syncStatus==="syncing") return `${ic("refresh-cw",18)} Sincronizando...`;
+  if(syncStatus==="offline") return `${ic("cloud",18)} Sem internet agora — sincroniza quando voltar.`;
+  if(syncStatus==="error") return `${ic("cloud",18)} Não consegui sincronizar agora. Seu progresso está salvo neste aparelho.`;
+  return `${ic("check",18)} Sincronizado entre seus aparelhos.`;
+}
+async function pushSync(){
+  const code = syncCode();
+  if(!code || applyingRemote) return;
+  const key = syncPayloadKey(state);
+  if(key === lastPushedKey) return;
+  setSyncStatus("syncing");
+  try{
+    await syncRpc("estudos_sync_put", {p_code: code, p_state: state});
+    lastPushedKey = key;
+    setSyncStatus("idle");
+  }catch(e){
+    setSyncStatus(navigator.onLine === false ? "offline" : "error");
+  }
+}
+function scheduleSync(){
+  if(!syncCode() || applyingRemote) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushSync, 3000);
+}
+async function pullSync(){
+  const code = syncCode();
+  if(!code) return false;
+  setSyncStatus("syncing");
+  try{
+    const rows = await syncRpc("estudos_sync_get", {p_code: code});
+    const remote = rows && rows[0] ? rows[0].state : null;
+    if(!remote){
+      setSyncStatus("idle");
+      await pushSync();
+      return false;
+    }
+    const before = JSON.stringify(state);
+    const merged = mergeStates(state, remote);
+    const changed = JSON.stringify(merged) !== before;
+    if(changed){
+      applyingRemote = true;
+      state = merged;
+      try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+      applyingRemote = false;
+      refreshAfterSync();
+    }
+    setSyncStatus("idle");
+    // Se a mesclagem juntou coisas dos dois lados, devolve o resultado.
+    if(syncPayloadKey(merged) !== syncPayloadKey(remote)){
+      lastPushedKey = "";
+      await pushSync();
+    } else {
+      lastPushedKey = syncPayloadKey(state);
+    }
+    return changed;
+  }catch(e){
+    setSyncStatus(navigator.onLine === false ? "offline" : "error");
+    return false;
+  }
+}
+function refreshAfterSync(){
+  // Não interrompe questão em andamento nem a tela de resultado.
+  if(view.name==="home") renderHome();
+  else if(view.name==="module") renderModule(view.id, window.scrollY||0);
+  else if(view.name==="errors") renderErrors();
+  else if(view.name==="simulado") renderSimuladoHome();
+}
+window.addEventListener("online", ()=>{ if(syncCode()) pullSync(); });
+window.addEventListener("focus", ()=>{ if(syncCode()) pullSync(); });
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState==="visible" && syncCode()) pullSync();
+  if(document.visibilityState==="hidden" && syncCode()) pushSync();
+});
+
+function syncSection(){
+  const code = syncCode();
+  if(code){
+    return `<section class="sync-card"><h3>${ic("refresh-cw",22)} Sincronizar aparelhos</h3>
+      <p>Este aparelho está conectado. Use o mesmo código no outro aparelho para continuar de onde parou:</p>
+      <div class="sync-code-row"><code class="sync-code" id="syncCodeText">${esc(code)}</code>
+      <button class="small-btn" id="syncCopy">${ic("copy",18)} Copiar</button></div>
+      <p class="sync-status" id="syncStatus">${syncStatusHtml()}</p>
+      <div class="sync-actions">
+        <button class="small-btn" id="syncNow">${ic("refresh-cw",18)} Sincronizar agora</button>
+        <button class="small-btn" id="syncOff">Desconectar</button>
+      </div>
+      <p class="sync-msg" id="syncMsg" role="status"></p></section>`;
+  }
+  return `<section class="sync-card"><h3>${ic("refresh-cw",22)} Sincronizar aparelhos</h3>
+    <p>Estude no celular e continue no computador, de onde parou. Gere um código aqui e digite o mesmo código no outro aparelho. Grátis e sem conta.</p>
+    <button class="cta" id="syncGen">${ic("cloud",22)} Gerar código de sincronização</button>
+    <p class="sync-or">Já tem um código de outro aparelho?</p>
+    <div class="sync-connect-row">
+      <input id="syncInput" class="sync-input" type="text" inputmode="text" autocomplete="off"
+        autocapitalize="characters" spellcheck="false" placeholder="BNB-XXXX-XXXX" aria-label="Código de sincronização">
+      <button class="small-btn sync-connect" id="syncConnect">Conectar</button>
+    </div>
+    <p class="sync-msg" id="syncMsg" role="status"></p></section>`;
+}
+function wireSync(){
+  const msg = document.getElementById("syncMsg");
+  const say = (text)=>{ if(msg) msg.textContent = text; };
+  const gen = document.getElementById("syncGen");
+  if(gen) gen.addEventListener("click", async ()=>{
+    gen.disabled = true; say("Gerando seu código...");
+    try{
+      let code = generateSyncCode();
+      // Evita colisão com código já existente (raríssimo).
+      for(let i=0;i<5;i++){
+        const rows = await syncRpc("estudos_sync_get", {p_code: code});
+        if(!rows || !rows.length) break;
+        code = generateSyncCode();
+      }
+      setSyncCode(code);
+      lastPushedKey = "";
+      await pushSync();
+      renderHome();
+    }catch(e){
+      gen.disabled = false;
+      say(navigator.onLine === false
+        ? "Sem internet agora. Conecte e tente de novo."
+        : "Não consegui gerar agora. Tente de novo em instantes.");
+    }
+  });
+  const connect = document.getElementById("syncConnect");
+  if(connect) connect.addEventListener("click", async ()=>{
+    const input = document.getElementById("syncInput");
+    const code = normalizeSyncCode(input && input.value);
+    if(!/^BNB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){
+      say("Confira o código: o formato é BNB-XXXX-XXXX.");
+      return;
+    }
+    connect.disabled = true; say("Conectando e trazendo seu progresso...");
+    try{
+      const rows = await syncRpc("estudos_sync_get", {p_code: code});
+      if(!rows || !rows.length){
+        connect.disabled = false;
+        say("Não achei esse código. Gere o código no outro aparelho primeiro e confira as letras.");
+        return;
+      }
+      setSyncCode(code);
+      lastPushedKey = "";
+      await pullSync();
+      renderHome();
+    }catch(e){
+      connect.disabled = false;
+      say(navigator.onLine === false
+        ? "Sem internet agora. Conecte e tente de novo."
+        : "Não consegui conectar agora. Tente de novo em instantes.");
+    }
+  });
+  const copy = document.getElementById("syncCopy");
+  if(copy) copy.addEventListener("click", async ()=>{
+    try{
+      await navigator.clipboard.writeText(syncCode());
+      say("Código copiado. Cole no outro aparelho.");
+    }catch(e){
+      say("Anote o código acima e digite no outro aparelho.");
+    }
+  });
+  const now = document.getElementById("syncNow");
+  if(now) now.addEventListener("click", async ()=>{ lastPushedKey=""; await pullSync(); await pushSync(); });
+  const off = document.getElementById("syncOff");
+  if(off) off.addEventListener("click", ()=>{
+    setSyncCode("");
+    syncStatus = "off";
+    lastPushedKey = "";
+    renderHome();
+  });
+}
+
 // Restaura exatamente onde parou (tela, questão, simulado, áudio)
 (function restore(){
   const s = state.session;
@@ -517,3 +792,5 @@ if("serviceWorker" in navigator){
   if(s.view.name==="simulado"){ renderSimuladoHome(); return; }
   renderHome();
 })();
+// Ao abrir, se já houver código conectado, busca o progresso mais recente.
+if(syncCode()) pullSync();
