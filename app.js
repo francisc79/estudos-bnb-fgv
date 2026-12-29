@@ -123,13 +123,13 @@ function renderHome(){
     const sub = st.done ? `Concluída · melhor resultado ${st.best}%` :
       unlocked ? `${m.subject} · 3 lições · podcast · 10 questões` :
       `Conclua a fase ${m.num-1} com 60% para desbloquear`;
-    html += `<button class="module-card ${cls}" data-module="${m.id}" ${unlocked?"":"disabled"}>
+    html += `<button class="module-card ${cls}" style="--i:${i}" data-module="${m.id}" ${unlocked?"":"disabled"}>
       <span class="module-num">${icon}</span>
       <span class="module-info"><strong>Fase ${m.num} — ${esc(m.title)}</strong><span>${sub}</span>
       ${next && next.id===m.id ? '<span class="badge">Continue aqui</span>' : ""}${st.done?'<span class="badge done">Desbloqueou a próxima</span>':""}
       </span>${unlocked ? '<span class="card-chevron">' + ic("chevron-right",22) + '</span>' : ""}</button>`;
   });
-  html += `<button class="module-card ${allDone()?"current":"locked"}" id="simCard" ${allDone()?"":"disabled"}>
+  html += `<button class="module-card ${allDone()?"current":"locked"}" style="--i:${MODULES.length}" id="simCard" ${allDone()?"":"disabled"}>
     <span class="module-num">${allDone()?ic("timer",24):ic("lock",22)}</span>
     <span class="module-info"><strong>Simulado final</strong><span>${allDone()?"20 questões misturadas, cronometrado, resultado por matéria":"Conclua as 7 fases para desbloquear"}</span></span></button>`;
   app.innerHTML = html;
@@ -397,9 +397,22 @@ function renderSimuladoHome(){
   window.scrollTo(0,0); snapshotSession();
 }
 
-// Instalação (PWA)
+// Instalação (PWA) + tela cheia para foco
+function isInstalled(){
+  return window.matchMedia("(display-mode: standalone)").matches
+    || window.matchMedia("(display-mode: fullscreen)").matches
+    || window.navigator.standalone === true;
+}
+function hideInstallBtn(){ document.getElementById("installBtn").hidden = true; }
+if(isInstalled()) hideInstallBtn();
+["(display-mode: standalone)","(display-mode: fullscreen)"].forEach(q=>{
+  const mq = window.matchMedia(q);
+  const onChange = ()=>{ if(isInstalled()){ hideInstallBtn(); tryFullscreen(); } };
+  if(mq.addEventListener) mq.addEventListener("change", onChange);
+});
 window.addEventListener("beforeinstallprompt", e=>{
   e.preventDefault();
+  if(isInstalled()){ hideInstallBtn(); return; }
   deferredInstall = e;
   document.getElementById("installBtn").hidden = false;
 });
@@ -408,9 +421,27 @@ document.getElementById("installBtn").addEventListener("click", async ()=>{
   deferredInstall.prompt();
   await deferredInstall.userChoice;
   deferredInstall = null;
-  document.getElementById("installBtn").hidden = true;
+  hideInstallBtn();
 });
-window.addEventListener("appinstalled", ()=>{ document.getElementById("installBtn").hidden = true; });
+window.addEventListener("appinstalled", ()=>{ deferredInstall = null; hideInstallBtn(); });
+// Tela cheia ao abrir instalado (gracioso: se o navegador bloquear, tenta no primeiro toque)
+let fullscreenTried = false;
+function tryFullscreen(){
+  if(!isInstalled() || document.fullscreenElement) return;
+  const el = document.documentElement;
+  if(el.requestFullscreen){
+    const p = el.requestFullscreen({navigationUI:"hide"});
+    if(p && p.catch) p.catch(()=>{});
+  }
+}
+if(isInstalled()){
+  tryFullscreen();
+  document.addEventListener("pointerdown", function firstTouch(){
+    if(fullscreenTried) return;
+    fullscreenTried = true;
+    tryFullscreen();
+  }, {once:true});
+}
 
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));

@@ -103,3 +103,33 @@ h2.section .lic{color:var(--orange)}
 .result-note .lic{color:var(--orange)}
 .score-icon{color:var(--orange);display:flex;justify-content:center;margin-bottom:4px}
 .empty-icon{color:var(--orange);display:inline-flex;vertical-align:-4px}
+
+/* Tela cheia + áreas seguras (sem barra de status/navegação) */
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.topbar{padding-top:calc(12px + env(safe-area-inset-top));padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+main{padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+.bottombar{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+
+/* Animações leves (150-300ms) */
+@keyframes screenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes popIn{0%{opacity:0;transform:scale(.96)}60%{transform:scale(1.02)}100%{opacity:1;transform:scale(1)}}
+@keyframes shakeX{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@keyframes unlockGlow{0%,100%{box-shadow:0 0 0 1px var(--orange) inset}50%{box-shadow:0 0 0 1px var(--orange) inset,0 0 18px rgba(255,106,0,.45)}}
+.hero,.notice,.lesson,.player,.question-card,.result,.empty{animation:screenIn .28s ease both}
+.module-card{animation:cardIn .3s ease both;animation-delay:calc(var(--i,0)*55ms)}
+.module-card.current{animation:cardIn .3s ease both,unlockGlow 2.4s ease-in-out .4s 2;animation-delay:calc(var(--i,0)*55ms),.4s}
+.badge{animation:popIn .3s ease both}
+.feedback{animation:popIn .25s ease both}
+.feedback.bad{animation:shakeX .3s ease both}
+.option.correct{animation:popIn .25s ease both}
+.progress>div{transition:width .6s ease}
+button{transition:transform .15s ease,background-color .2s ease,border-color .2s ease,color .2s ease,opacity .2s ease}
+button:active:not(:disabled){transform:scale(.97)}
+.nav-btn:active:not(:disabled){transform:scale(.94)}
+.play-btn:active:not(:disabled){transform:scale(.93)}
+.option:active:not(:disabled){transform:scale(.985)}
+.module-card:active:not(:disabled){transform:scale(.985)}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
