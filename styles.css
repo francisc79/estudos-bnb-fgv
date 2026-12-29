@@ -71,3 +71,35 @@ h2.section{font-size:21px;margin:8px 0 12px;line-height:1.25}
 .nav-btn.active{color:var(--orange)}
 .empty{color:var(--muted);line-height:1.6;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:20px}
 .timer{font-size:20px;font-weight:800;color:var(--orange)}
+
+/* Ícones Lucide (SVG inline, traço currentColor) */
+.lic{flex:0 0 auto;vertical-align:-4px}
+.install-btn{display:inline-flex;align-items:center;gap:8px}
+.nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px}
+.nav-btn span{margin-top:0}
+.days-line{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--text)}
+.days-line .lic{color:var(--orange)}
+.notice{display:flex;gap:12px;align-items:flex-start}
+.notice>.lic{color:var(--orange);margin-top:2px}
+.card-chevron{align-self:center;color:var(--muted);display:flex}
+.module-card.current .card-chevron{color:var(--orange)}
+.back{display:inline-flex;align-items:center;gap:8px}
+.player h3,.lesson h3,h2.section{display:flex;align-items:center;gap:10px}
+.player h3 .lic{color:var(--orange)}
+.lesson h3 .lic{color:var(--orange)}
+h2.section .lic{color:var(--orange)}
+.macete{display:flex;gap:10px;align-items:flex-start}
+.macete .lic{color:var(--orange);margin-top:2px}
+.play-btn{display:inline-flex;align-items:center;justify-content:center}
+.small-btn{display:inline-flex;align-items:center;gap:8px}
+.speeds{align-items:center}
+.speed-label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;font-weight:700;margin-right:2px}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px}
+.timer-wrap{display:inline-flex;align-items:center;gap:6px;vertical-align:-4px}
+.feedback-title{display:inline-flex;align-items:center;gap:8px}
+.feedback.ok .feedback-title .lic{color:var(--green)}
+.feedback.bad .feedback-title .lic{color:var(--red)}
+.result-note{display:flex;align-items:center;justify-content:center;gap:8px}
+.result-note .lic{color:var(--orange)}
+.score-icon{color:var(--orange);display:flex;justify-content:center;margin-bottom:4px}
+.empty-icon{color:var(--orange);display:inline-flex;vertical-align:-4px}

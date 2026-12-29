@@ -62,6 +62,37 @@ function modState(id){ return state.modules[id] || {best:0, done:false, attempts
 function isUnlocked(i){ return i===0 || modState(MODULES[i-1].id).done; }
 function allDone(){ return MODULES.every(m=>modState(m.id).done); }
 function esc(s){ return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+/* Ícones Lucide (lucide.dev) — open source, licença ISC. SVG embutido para funcionar offline. */
+const ICONS = {
+  "route": '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  "book-x": '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="m9.5 9.5 5 5"/><path d="m14.5 9.5-5 5"/>',
+  "timer": '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  "download": '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  "flame": '<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>',
+  "megaphone": '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  "check": '<path d="M20 6 9 17l-5-5"/>',
+  "lock": '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+  "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  "headphones": '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"/><path d="M3 14v-3a9 9 0 0 1 18 0v3"/>',
+  "play": '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+  "pause": '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  "rotate-cw": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  "gauge": '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  "book-open": '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  "lightbulb": '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  "list-checks": '<path d="M3 17 5 19 9 15"/><path d="M3 7l2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  "circle-check": '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+  "circle-x": '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+  "trophy": '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'
+};
+function ic(name, size){
+  const s = size || 20;
+  return `<svg class="lic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||""}</svg>`;
+}
 const app = document.getElementById("app");
 
 function setNav(name){
@@ -83,12 +114,12 @@ function renderHome(){
     <p>7 fases só do essencial, questões inéditas no estilo FGV, podcast de professor em cada fase e simulado no final. A fase seguinte desbloqueia com 60% de acertos.</p>
     <div class="progress-wrap"><div class="progress-label"><span>${doneCount} de ${MODULES.length} fases concluídas</span><span>${pct}%</span></div>
     <div class="progress"><div style="width:${pct}%"></div></div></div>
-    <p style="margin-top:10px">🔥 ${state.days.length} dia(s) de estudo registrados</p></section>
-    <div class="notice">📢 <strong>Edital ainda não saiu.</strong> Contrato com a FGV assinado em 23/12/2026 e prova prevista para o 1º semestre de 2027. Quem estuda agora chega na frente.</div>`;
+    <p class="days-line">${ic("flame",20)} ${state.days.length} dia(s) de estudo registrados</p></section>
+    <div class="notice">${ic("megaphone",22)}<div><strong>Edital ainda não saiu.</strong> Contrato com a FGV assinado em 23/12/2026 e prova prevista para o 1º semestre de 2027. Quem estuda agora chega na frente.</div></div>`;
   MODULES.forEach((m,i)=>{
     const st = modState(m.id), unlocked = isUnlocked(i);
     const cls = st.done ? "done" : (unlocked ? "current" : "locked");
-    const icon = st.done ? "✓" : (unlocked ? m.num : "🔒");
+    const icon = st.done ? ic("check",24) : (unlocked ? m.num : ic("lock",22));
     const sub = st.done ? `Concluída · melhor resultado ${st.best}%` :
       unlocked ? `${m.subject} · 3 lições · podcast · 10 questões` :
       `Conclua a fase ${m.num-1} com 60% para desbloquear`;
@@ -96,10 +127,10 @@ function renderHome(){
       <span class="module-num">${icon}</span>
       <span class="module-info"><strong>Fase ${m.num} — ${esc(m.title)}</strong><span>${sub}</span>
       ${next && next.id===m.id ? '<span class="badge">Continue aqui</span>' : ""}${st.done?'<span class="badge done">Desbloqueou a próxima</span>':""}
-      </span></button>`;
+      </span>${unlocked ? '<span class="card-chevron">' + ic("chevron-right",22) + '</span>' : ""}</button>`;
   });
   html += `<button class="module-card ${allDone()?"current":"locked"}" id="simCard" ${allDone()?"":"disabled"}>
-    <span class="module-num">${allDone()?"⏱️":"🔒"}</span>
+    <span class="module-num">${allDone()?ic("timer",24):ic("lock",22)}</span>
     <span class="module-info"><strong>Simulado final</strong><span>${allDone()?"20 questões misturadas, cronometrado, resultado por matéria":"Conclua as 7 fases para desbloquear"}</span></span></button>`;
   app.innerHTML = html;
   app.querySelectorAll("[data-module]").forEach(b=>b.addEventListener("click",()=>renderModule(b.dataset.module)));
@@ -118,25 +149,25 @@ function renderModule(id, restoreScroll){
   const m = MODULES.find(x=>x.id===id);
   view={name:"module", id}; setNav("home");
   const st = modState(id);
-  let html = `<button class="back" id="backBtn">← Voltar à trilha</button>
+  let html = `<button class="back" id="backBtn">${ic("arrow-left",20)} Voltar à trilha</button>
     <h2 class="section">Fase ${m.num} — ${esc(m.title)}</h2>
-    <div class="player"><h3>🎧 Podcast da fase</h3><p>${esc(m.podcastTitle)} · voz de professor</p>
+    <div class="player"><h3>${ic("headphones",22)} Podcast da fase</h3><p>${esc(m.podcastTitle)} · voz de professor</p>
       <audio id="pod" src="${m.podcast}" preload="metadata"></audio>
       <div class="player-controls">
-        <button class="play-btn" id="playBtn" aria-label="Ouvir podcast">▶</button>
-        <button class="small-btn" id="back15">⏪ 15s</button>
-        <button class="small-btn" id="fwd15">15s ⏩</button>
+        <button class="play-btn" id="playBtn" aria-label="Ouvir podcast">${ic("play",30)}</button>
+        <button class="small-btn" id="back15" aria-label="Voltar 15 segundos">${ic("rotate-ccw",20)} 15s</button>
+        <button class="small-btn" id="fwd15" aria-label="Avançar 15 segundos">15s ${ic("rotate-cw",20)}</button>
       </div>
       <input class="seek" id="seek" type="range" min="0" max="100" value="0" aria-label="Progresso do podcast">
       <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
-      <div class="speeds">${[0.75,1,1.25,1.5,2].map(v=>`<button class="small-btn speed ${v===1?"active":""}" data-speed="${v}">${String(v).replace(".",",")}x</button>`).join("")}</div>
+      <div class="speeds"><span class="speed-label">${ic("gauge",20)} Velocidade</span>${[0.75,1,1.25,1.5,2].map(v=>`<button class="small-btn speed ${v===1?"active":""}" data-speed="${v}">${String(v).replace(".",",")}x</button>`).join("")}</div>
     </div>`;
   m.lessons.forEach((l,i)=>{
-    html += `<article class="lesson" id="lesson-${i}"><h3>Lição ${i+1} — ${esc(l.t)}</h3><p>${esc(l.r)}</p>
-      <div class="macete">💡 <strong>Macete:</strong> ${esc(l.m)}</div>
+    html += `<article class="lesson" id="lesson-${i}"><h3>${ic("book-open",22)} Lição ${i+1} — ${esc(l.t)}</h3><p>${esc(l.r)}</p>
+      <div class="macete">${ic("lightbulb",20)}<div><strong>Macete:</strong> ${esc(l.m)}</div></div>
       <p class="exemplo"><strong>Exemplo:</strong> ${esc(l.e)}</p></article>`;
   });
-  html += `<button class="cta" id="startQuiz">${st.done?"Refazer as 10 questões":"Responder as 10 questões da fase"}</button>
+  html += `<button class="cta" id="startQuiz">${ic("list-checks",24)} ${st.done?"Refazer as 10 questões":"Responder as 10 questões da fase"}</button>
     <p style="color:var(--muted);line-height:1.5">Questões inéditas no estilo FGV, com gabarito comentado. Acerte pelo menos 60% para desbloquear a próxima fase.${st.best?` Seu melhor resultado: ${st.best}%.`:""}</p>`;
   app.innerHTML = html;
   document.getElementById("backBtn").addEventListener("click", renderHome);
@@ -152,8 +183,8 @@ function wirePlayer(moduleId){
   const seek = document.getElementById("seek");
   const cur = document.getElementById("cur"), dur = document.getElementById("dur");
   play.addEventListener("click", ()=>{
-    if(audio.paused){ audio.play(); play.textContent="⏸"; play.setAttribute("aria-label","Pausar podcast"); }
-    else { audio.pause(); play.textContent="▶"; play.setAttribute("aria-label","Ouvir podcast"); }
+    if(audio.paused){ audio.play(); play.innerHTML=ic("pause",30); play.setAttribute("aria-label","Pausar podcast"); }
+    else { audio.pause(); play.innerHTML=ic("play",30); play.setAttribute("aria-label","Ouvir podcast"); }
   });
   const savedAudio = (state.audio||{})[moduleId] || {};
   if(savedAudio.rate){
@@ -176,7 +207,7 @@ function wirePlayer(moduleId){
     if(now-audioSaveAt > 2000){ audioSaveAt = now; snapshotSession(); }
   });
   audio.addEventListener("pause", snapshotSession);
-  audio.addEventListener("ended", ()=>{ play.textContent="▶"; snapshotSession(); });
+  audio.addEventListener("ended", ()=>{ play.innerHTML=ic("play",30); play.setAttribute("aria-label","Ouvir podcast"); snapshotSession(); });
   seek.addEventListener("input", ()=>{ if(audio.duration){ audio.currentTime = seek.value/100*audio.duration; snapshotSession(); } });
   document.getElementById("back15").addEventListener("click", ()=>{ audio.currentTime = Math.max(0, audio.currentTime-15); });
   document.getElementById("fwd15").addEventListener("click", ()=>{ audio.currentTime = Math.min(audio.duration||0, audio.currentTime+15); });
@@ -233,9 +264,9 @@ function renderQuestion(){
   const m = MODULES.find(x=>x.id===item.mid);
   const [q, options, correct, why] = m.questions[item.qi];
   const title = quiz.kind==="simulado" ? "Simulado final" : quiz.kind==="errors" ? "Caderno de erros" : `Fase ${m.num} — ${m.title}`;
-  app.innerHTML = `<button class="back" id="quitBtn">← Sair</button>
+  app.innerHTML = `<button class="back" id="quitBtn">${ic("arrow-left",20)} Sair</button>
     <div class="question-card">
-      <div class="q-meta">${esc(title)} · Questão ${quiz.idx+1} de ${quiz.items.length} · estilo FGV ${quiz.kind==="simulado"?`· <span class="timer" id="timer">${fmtTime(quizElapsedMs()/1000)}</span>`:""}</div>
+      <div class="q-meta">${esc(title)} · Questão ${quiz.idx+1} de ${quiz.items.length} · estilo FGV ${quiz.kind==="simulado"?`· <span class="timer-wrap">${ic("timer",20)}<span class="timer" id="timer">${fmtTime(quizElapsedMs()/1000)}</span></span>`:""}</div>
       <div class="progress" style="margin-bottom:16px"><div style="width:${quiz.idx/quiz.items.length*100}%"></div></div>
       <p class="q-text">${esc(q)}</p>
       <div id="options">${options.map((o,i)=>`<button class="option" data-i="${i}"><span class="letter">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
@@ -266,7 +297,7 @@ function showFeedback(chosen, correct, why){
   });
   const last = quiz.idx === quiz.items.length-1;
   document.getElementById("feedback").innerHTML =
-    `<div class="feedback ${ok?"ok":"bad"}"><strong>${ok?"✅ Acertou!":"❌ Não foi dessa vez."} Gabarito: ${LETTERS[correct]}.</strong><br>${esc(why)}</div>
+    `<div class="feedback ${ok?"ok":"bad"}"><strong class="feedback-title">${ok?ic("circle-check",22):ic("circle-x",22)} ${ok?"Acertou!":"Não foi dessa vez."} Gabarito: ${LETTERS[correct]}.</strong><br>${esc(why)}</div>
      <button class="cta" id="nextBtn">${last?"Ver resultado":"Próxima questão"}</button>`;
   document.getElementById("nextBtn").addEventListener("click", ()=>{
     if(last) finishQuiz();
@@ -293,7 +324,7 @@ function finishQuiz(){
     state.modules[quiz.moduleId] = st;
     const m = MODULES.find(x=>x.id===quiz.moduleId);
     extra = pct>=60
-      ? (m.num<7 ? `<p>🎉 Fase concluída! A fase ${m.num+1} foi desbloqueada.</p>` : `<p>🎉 Última fase concluída! O simulado final está desbloqueado.</p>`)
+      ? (m.num<7 ? `<p class="result-note">${ic("trophy",22)} Fase concluída! A fase ${m.num+1} foi desbloqueada.</p>` : `<p class="result-note">${ic("trophy",22)} Última fase concluída! O simulado final está desbloqueado.</p>`)
       : `<p>Você precisa de pelo menos 60% para desbloquear a próxima fase. Revise as lições, ouça o podcast e tente de novo — as erradas foram para o caderno de erros.</p>`;
   }
   let bySubject = "";
@@ -306,7 +337,7 @@ function finishQuiz(){
       agg[m.subject] = agg[m.subject] || {h:0,t:0};
       agg[m.subject].t++; if(a.ok) agg[m.subject].h++;
     });
-    bySubject = `<p>Tempo: <strong>${fmtTime(secs)}</strong></p><table>` +
+    bySubject = `<p class="result-note">${ic("clock",20)} Tempo: <strong>${fmtTime(secs)}</strong></p><table>` +
       Object.entries(agg).map(([s,v])=>`<tr><td>${esc(s)}</td><td>${v.h}/${v.t}</td></tr>`).join("") + `</table>`;
   }
   const resultData = {pct, hits, total, extra, bySubject, errorsCount: state.errors.length};
@@ -317,11 +348,12 @@ function finishQuiz(){
   snapshotSession();
 }
 function renderResult(r){
-  const {pct, hits, total, extra, bySubject} = r;
+  const {pct, hits, total, bySubject} = r;
+  const extra = (r.extra||"").replace("\u{1F389}", ic("trophy",22));
   app.innerHTML = `<section class="result"><h2 class="section">Resultado</h2>
-    <div class="score">${pct}%</div><p>${hits} de ${total} questões certas</p>${extra}${bySubject}
-    <button class="cta" id="homeBtn">Voltar à trilha</button>
-    ${r.errorsCount?`<button class="cta secondary" id="errBtn">Refazer questões erradas (${r.errorsCount})</button>`:""}
+    <div class="score-icon">${ic("target",40)}</div><div class="score">${pct}%</div><p>${hits} de ${total} questões certas</p>${extra}${bySubject}
+    <button class="cta" id="homeBtn">${ic("route",24)} Voltar à trilha</button>
+    ${r.errorsCount?`<button class="cta secondary" id="errBtn">${ic("book-x",24)} Refazer questões erradas (${r.errorsCount})</button>`:""}
     </section>`;
   document.getElementById("homeBtn").addEventListener("click", renderHome);
   const eb = document.getElementById("errBtn");
@@ -332,15 +364,15 @@ function renderResult(r){
 function renderErrors(){
   view={name:"errors"}; setNav("errors");
   if(!state.errors.length){
-    app.innerHTML = `<h2 class="section">📕 Caderno de erros</h2><div class="empty">Nenhuma questão errada por aqui. Conforme você responde as fases, as questões que errar caem neste caderno para refazer até acertar — aí elas saem daqui.</div>
-    <button class="cta" id="homeBtn">Voltar à trilha</button>`;
+    app.innerHTML = `<h2 class="section">${ic("book-x",24)} Caderno de erros</h2><div class="empty">Nenhuma questão errada por aqui. Conforme você responde as fases, as questões que errar caem neste caderno para refazer até acertar — aí elas saem daqui.</div>
+    <button class="cta" id="homeBtn">${ic("route",24)} Voltar à trilha</button>`;
     document.getElementById("homeBtn").addEventListener("click", renderHome);
     window.scrollTo(0,0); snapshotSession();
     return;
   }
-  app.innerHTML = `<h2 class="section">📕 Caderno de erros</h2>
+  app.innerHTML = `<h2 class="section">${ic("book-x",24)} Caderno de erros</h2>
     <div class="empty">Você tem <strong>${state.errors.length}</strong> questão(ões) para refazer. Acertou, sai do caderno. Errou de novo, continua aqui para a próxima revisão.</div>
-    <button class="cta" id="startErr">Refazer questões erradas</button>`;
+    <button class="cta" id="startErr">${ic("list-checks",24)} Refazer questões erradas</button>`;
   document.getElementById("startErr").addEventListener("click", ()=>startQuiz("errors"));
   window.scrollTo(0,0); snapshotSession();
 }
@@ -349,18 +381,18 @@ function renderSimuladoHome(){
   view={name:"simulado"}; setNav("simulado");
   if(!allDone()){
     const doneCount = MODULES.filter(m=>modState(m.id).done).length;
-    app.innerHTML = `<h2 class="section">⏱️ Simulado final</h2>
-      <div class="empty">🔒 O simulado desbloqueia quando você concluir as 7 fases com pelo menos 60% em cada uma.<br><br>Progresso: <strong>${doneCount} de 7 fases</strong> concluídas.</div>
-      <button class="cta" id="homeBtn">Continuar a trilha</button>`;
+    app.innerHTML = `<h2 class="section">${ic("timer",24)} Simulado final</h2>
+      <div class="empty"><span class="empty-icon">${ic("lock",22)}</span> O simulado desbloqueia quando você concluir as 7 fases com pelo menos 60% em cada uma.<br><br>Progresso: <strong>${doneCount} de 7 fases</strong> concluídas.</div>
+      <button class="cta" id="homeBtn">${ic("route",24)} Continuar a trilha</button>`;
     document.getElementById("homeBtn").addEventListener("click", renderHome);
     window.scrollTo(0,0); snapshotSession();
     return;
   }
   const last = state.simulado;
-  app.innerHTML = `<h2 class="section">⏱️ Simulado final</h2>
+  app.innerHTML = `<h2 class="section">${ic("timer",24)} Simulado final</h2>
     <div class="empty">20 questões misturadas de todas as matérias, cronômetro rodando e resultado por matéria no final, com gabarito comentado em cada questão.
     ${last?`<br><br>Último simulado: <strong>${last.pct}%</strong> (${last.hits}/${last.total}) em ${fmtTime(last.secs)}.`:""}</div>
-    <button class="cta" id="startSim">Começar simulado</button>`;
+    <button class="cta" id="startSim">${ic("timer",24)} Começar simulado</button>`;
   document.getElementById("startSim").addEventListener("click", ()=>startQuiz("simulado"));
   window.scrollTo(0,0); snapshotSession();
 }
