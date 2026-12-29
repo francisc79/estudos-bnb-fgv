@@ -7,10 +7,53 @@ let quiz = null; // {kind:'module'|'errors'|'simulado', moduleId, items:[{mid,qi
 let deferredInstall = null;
 
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules) return s; }catch(e){}
-  return {modules:{}, errors:[], simulado:null, days:[]};
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
+    s.session = s.session || null; s.audio = s.audio || {};
+    return s;
+  }}catch(e){}
+  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}};
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+// --- Persistência exata da sessão (retomar de onde parou) ---
+function quizElapsedMs(){
+  if(!quiz) return 0;
+  return (quiz.baseElapsed||0) + (quiz.startedAt ? Date.now()-quiz.startedAt : 0);
+}
+function snapshotSession(){
+  const prev = state.session || {};
+  state.session = {
+    view: view,
+    scrollY: Math.round(window.scrollY||0),
+    lesson: prev.lesson ?? null,
+    quiz: quiz ? {kind:quiz.kind, moduleId:quiz.moduleId||null, items:quiz.items,
+      idx:quiz.idx, answers:quiz.answers, elapsedMs:Math.round(quizElapsedMs())} : null,
+    result: prev.result || null,
+    savedAt: Date.now()
+  };
+  const audio = document.getElementById("pod");
+  if(audio && view.name==="module"){
+    state.audio = state.audio || {};
+    state.audio[view.id] = {t: audio.ended ? 0 : (audio.currentTime||0), rate: audio.playbackRate||1};
+  }
+  save();
+}
+let scrollSaveAt = 0;
+window.addEventListener("scroll", ()=>{
+  const now = Date.now();
+  if(now-scrollSaveAt < 400) return;
+  scrollSaveAt = now;
+  // lição aberta = última lição cujo topo já passou da tela
+  const lessons = document.querySelectorAll(".lesson");
+  if(lessons.length && state.session){
+    let current = 0;
+    lessons.forEach((el,i)=>{ if(el.getBoundingClientRect().top <= 120) current = i; });
+    state.session.lesson = current;
+  }
+  snapshotSession();
+}, {passive:true});
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") snapshotSession(); });
+window.addEventListener("pagehide", snapshotSession);
+window.addEventListener("beforeunload", snapshotSession);
 function touchDay(){
   const today = new Date().toISOString().slice(0,10);
   if(!state.days.includes(today)){ state.days.push(today); save(); }
@@ -32,7 +75,7 @@ document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>
 }));
 
 function renderHome(){
-  view={name:"home"}; setNav("home"); touchDay();
+  view={name:"home"}; setNav("home"); touchDay(); if(state.session) state.session.result=null;
   const doneCount = MODULES.filter(m=>modState(m.id).done).length;
   const pct = Math.round(doneCount/MODULES.length*100);
   const next = MODULES.find((m,i)=>isUnlocked(i)&&!modState(m.id).done);
@@ -62,7 +105,7 @@ function renderHome(){
   app.querySelectorAll("[data-module]").forEach(b=>b.addEventListener("click",()=>renderModule(b.dataset.module)));
   const sim = document.getElementById("simCard");
   if(sim && allDone()) sim.addEventListener("click", renderSimuladoHome);
-  window.scrollTo(0,0);
+  window.scrollTo(0,0); snapshotSession();
 }
 
 function fmtTime(s){
@@ -71,7 +114,7 @@ function fmtTime(s){
   return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 }
 
-function renderModule(id){
+function renderModule(id, restoreScroll){
   const m = MODULES.find(x=>x.id===id);
   view={name:"module", id}; setNav("home");
   const st = modState(id);
@@ -89,7 +132,7 @@ function renderModule(id){
       <div class="speeds">${[0.75,1,1.25,1.5,2].map(v=>`<button class="small-btn speed ${v===1?"active":""}" data-speed="${v}">${String(v).replace(".",",")}x</button>`).join("")}</div>
     </div>`;
   m.lessons.forEach((l,i)=>{
-    html += `<article class="lesson"><h3>Lição ${i+1} — ${esc(l.t)}</h3><p>${esc(l.r)}</p>
+    html += `<article class="lesson" id="lesson-${i}"><h3>Lição ${i+1} — ${esc(l.t)}</h3><p>${esc(l.r)}</p>
       <div class="macete">💡 <strong>Macete:</strong> ${esc(l.m)}</div>
       <p class="exemplo"><strong>Exemplo:</strong> ${esc(l.e)}</p></article>`;
   });
@@ -98,11 +141,12 @@ function renderModule(id){
   app.innerHTML = html;
   document.getElementById("backBtn").addEventListener("click", renderHome);
   document.getElementById("startQuiz").addEventListener("click", ()=>startQuiz("module", id));
-  wirePlayer();
-  window.scrollTo(0,0);
+  wirePlayer(id);
+  if(restoreScroll){ requestAnimationFrame(()=>window.scrollTo(0, restoreScroll)); }
+  else { window.scrollTo(0,0); if(state.session) state.session.lesson=null; snapshotSession(); }
 }
 
-function wirePlayer(){
+function wirePlayer(moduleId){
   const audio = document.getElementById("pod");
   const play = document.getElementById("playBtn");
   const seek = document.getElementById("seek");
@@ -111,22 +155,45 @@ function wirePlayer(){
     if(audio.paused){ audio.play(); play.textContent="⏸"; play.setAttribute("aria-label","Pausar podcast"); }
     else { audio.pause(); play.textContent="▶"; play.setAttribute("aria-label","Ouvir podcast"); }
   });
-  audio.addEventListener("loadedmetadata", ()=>{ dur.textContent = fmtTime(audio.duration); });
+  const savedAudio = (state.audio||{})[moduleId] || {};
+  if(savedAudio.rate){
+    audio.playbackRate = savedAudio.rate;
+    document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("active", parseFloat(x.dataset.speed)===savedAudio.rate));
+  }
+  audio.addEventListener("loadedmetadata", ()=>{
+    dur.textContent = fmtTime(audio.duration);
+    if(savedAudio.t && savedAudio.t > 1 && savedAudio.t < audio.duration-1){
+      audio.currentTime = savedAudio.t;
+      cur.textContent = fmtTime(audio.currentTime);
+      seek.value = audio.currentTime/audio.duration*100;
+    }
+  });
+  let audioSaveAt = 0;
   audio.addEventListener("timeupdate", ()=>{
     cur.textContent = fmtTime(audio.currentTime);
     if(audio.duration) seek.value = audio.currentTime/audio.duration*100;
+    const now = Date.now();
+    if(now-audioSaveAt > 2000){ audioSaveAt = now; snapshotSession(); }
   });
-  audio.addEventListener("ended", ()=>{ play.textContent="▶"; });
-  seek.addEventListener("input", ()=>{ if(audio.duration) audio.currentTime = seek.value/100*audio.duration; });
+  audio.addEventListener("pause", snapshotSession);
+  audio.addEventListener("ended", ()=>{ play.textContent="▶"; snapshotSession(); });
+  seek.addEventListener("input", ()=>{ if(audio.duration){ audio.currentTime = seek.value/100*audio.duration; snapshotSession(); } });
   document.getElementById("back15").addEventListener("click", ()=>{ audio.currentTime = Math.max(0, audio.currentTime-15); });
   document.getElementById("fwd15").addEventListener("click", ()=>{ audio.currentTime = Math.min(audio.duration||0, audio.currentTime+15); });
   document.querySelectorAll(".speed").forEach(b=>b.addEventListener("click", ()=>{
     audio.playbackRate = parseFloat(b.dataset.speed);
     document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("active", x===b));
+    snapshotSession();
   }));
 }
 
 function startQuiz(kind, moduleId){
+  const saved = state.session && state.session.quiz;
+  if(saved && saved.kind===kind && (saved.moduleId||null)===(moduleId||null) && saved.answers.length < saved.items.length){
+    quiz = {kind:saved.kind, moduleId:saved.moduleId, items:saved.items, idx:saved.idx,
+      answers:saved.answers, baseElapsed:saved.elapsedMs||0, startedAt:Date.now(), timerId:null};
+    view = {name:"quiz"}; renderQuestion(); startSimTimer(); snapshotSession(); return;
+  }
   let items = [];
   if(kind==="module"){
     const m = MODULES.find(x=>x.id===moduleId);
@@ -140,16 +207,26 @@ function startQuiz(kind, moduleId){
     for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
     items = pool.slice(0,20);
   }
-  quiz = {kind, moduleId, items, idx:0, answers:[], startedAt:Date.now(), timerId:null};
+  quiz = {kind, moduleId, items, idx:0, answers:[], baseElapsed:0, startedAt:Date.now(), timerId:null};
+  view = {name:"quiz"};
+  if(state.session) state.session.result = null;
   renderQuestion();
-  if(kind==="simulado"){
-    quiz.timerId = setInterval(()=>{
-      const el = document.getElementById("timer");
-      if(el) el.textContent = fmtTime((Date.now()-quiz.startedAt)/1000);
-    }, 500);
-  }
+  startSimTimer();
+  snapshotSession();
 }
-function stopTimer(){ if(quiz && quiz.timerId){ clearInterval(quiz.timerId); quiz.timerId=null; } }
+function startSimTimer(){
+  if(!quiz || quiz.kind!=="simulado") return;
+  stopTimer();
+  quiz.timerId = setInterval(()=>{
+    const el = document.getElementById("timer");
+    if(el) el.textContent = fmtTime(quizElapsedMs()/1000);
+    snapshotSession();
+  }, 1000);
+}
+function stopTimer(){
+  if(quiz && quiz.timerId){ clearInterval(quiz.timerId); quiz.timerId=null; }
+  if(quiz && quiz.startedAt){ quiz.baseElapsed = quizElapsedMs(); quiz.startedAt = null; }
+}
 
 function renderQuestion(){
   const item = quiz.items[quiz.idx];
@@ -158,32 +235,43 @@ function renderQuestion(){
   const title = quiz.kind==="simulado" ? "Simulado final" : quiz.kind==="errors" ? "Caderno de erros" : `Fase ${m.num} — ${m.title}`;
   app.innerHTML = `<button class="back" id="quitBtn">← Sair</button>
     <div class="question-card">
-      <div class="q-meta">${esc(title)} · Questão ${quiz.idx+1} de ${quiz.items.length} · estilo FGV ${quiz.kind==="simulado"?`· <span class="timer" id="timer">0:00</span>`:""}</div>
+      <div class="q-meta">${esc(title)} · Questão ${quiz.idx+1} de ${quiz.items.length} · estilo FGV ${quiz.kind==="simulado"?`· <span class="timer" id="timer">${fmtTime(quizElapsedMs()/1000)}</span>`:""}</div>
       <div class="progress" style="margin-bottom:16px"><div style="width:${quiz.idx/quiz.items.length*100}%"></div></div>
       <p class="q-text">${esc(q)}</p>
       <div id="options">${options.map((o,i)=>`<button class="option" data-i="${i}"><span class="letter">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <div id="feedback"></div>
     </div>`;
-  document.getElementById("quitBtn").addEventListener("click", ()=>{ stopTimer(); renderHome(); });
+  document.getElementById("quitBtn").addEventListener("click", ()=>{ stopTimer(); snapshotSession(); renderHome(); });
+  const prevAnswer = quiz.answers.find(a=>a.mid===item.mid && a.qi===item.qi);
+  if(prevAnswer){
+    showFeedback(prevAnswer.chosen, correct, why);
+    window.scrollTo(0,0);
+    return;
+  }
   app.querySelectorAll(".option").forEach(btn=>btn.addEventListener("click", ()=>{
     const chosen = +btn.dataset.i;
     const ok = chosen===correct;
     quiz.answers.push({mid:item.mid, qi:item.qi, chosen, ok});
-    app.querySelectorAll(".option").forEach((b,i)=>{
-      b.disabled = true;
-      if(i===correct) b.classList.add("correct");
-      else if(i===chosen) b.classList.add("wrong");
-    });
-    const last = quiz.idx === quiz.items.length-1;
-    document.getElementById("feedback").innerHTML =
-      `<div class="feedback ${ok?"ok":"bad"}"><strong>${ok?"✅ Acertou!":"❌ Não foi dessa vez."} Gabarito: ${LETTERS[correct]}.</strong><br>${esc(why)}</div>
-       <button class="cta" id="nextBtn">${last?"Ver resultado":"Próxima questão"}</button>`;
-    document.getElementById("nextBtn").addEventListener("click", ()=>{
-      if(last) finishQuiz(); else { quiz.idx++; renderQuestion(); }
-    });
-    document.getElementById("nextBtn").scrollIntoView({behavior:"smooth", block:"center"});
+    snapshotSession();
+    showFeedback(chosen, correct, why);
   }));
   window.scrollTo(0,0);
+}
+function showFeedback(chosen, correct, why){
+  const ok = chosen===correct;
+  app.querySelectorAll(".option").forEach((b,i)=>{
+    b.disabled = true;
+    if(i===correct) b.classList.add("correct");
+    else if(i===chosen) b.classList.add("wrong");
+  });
+  const last = quiz.idx === quiz.items.length-1;
+  document.getElementById("feedback").innerHTML =
+    `<div class="feedback ${ok?"ok":"bad"}"><strong>${ok?"✅ Acertou!":"❌ Não foi dessa vez."} Gabarito: ${LETTERS[correct]}.</strong><br>${esc(why)}</div>
+     <button class="cta" id="nextBtn">${last?"Ver resultado":"Próxima questão"}</button>`;
+  document.getElementById("nextBtn").addEventListener("click", ()=>{
+    if(last) finishQuiz();
+    else { quiz.idx++; snapshotSession(); renderQuestion(); }
+  });
 }
 
 function finishQuiz(){
@@ -210,7 +298,7 @@ function finishQuiz(){
   }
   let bySubject = "";
   if(quiz.kind==="simulado"){
-    const secs = Math.round((Date.now()-quiz.startedAt)/1000);
+    const secs = Math.round(quizElapsedMs()/1000);
     state.simulado = {pct, hits, total, secs, at:new Date().toISOString()};
     const agg = {};
     quiz.answers.forEach(a=>{
@@ -221,11 +309,19 @@ function finishQuiz(){
     bySubject = `<p>Tempo: <strong>${fmtTime(secs)}</strong></p><table>` +
       Object.entries(agg).map(([s,v])=>`<tr><td>${esc(s)}</td><td>${v.h}/${v.t}</td></tr>`).join("") + `</table>`;
   }
+  const resultData = {pct, hits, total, extra, bySubject, errorsCount: state.errors.length};
+  quiz = null; view = {name:"result"};
+  if(state.session){ state.session.quiz = null; state.session.result = resultData; }
   save();
+  renderResult(resultData);
+  snapshotSession();
+}
+function renderResult(r){
+  const {pct, hits, total, extra, bySubject} = r;
   app.innerHTML = `<section class="result"><h2 class="section">Resultado</h2>
     <div class="score">${pct}%</div><p>${hits} de ${total} questões certas</p>${extra}${bySubject}
     <button class="cta" id="homeBtn">Voltar à trilha</button>
-    ${state.errors.length?`<button class="cta secondary" id="errBtn">Refazer questões erradas (${state.errors.length})</button>`:""}
+    ${r.errorsCount?`<button class="cta secondary" id="errBtn">Refazer questões erradas (${r.errorsCount})</button>`:""}
     </section>`;
   document.getElementById("homeBtn").addEventListener("click", renderHome);
   const eb = document.getElementById("errBtn");
@@ -239,13 +335,14 @@ function renderErrors(){
     app.innerHTML = `<h2 class="section">📕 Caderno de erros</h2><div class="empty">Nenhuma questão errada por aqui. Conforme você responde as fases, as questões que errar caem neste caderno para refazer até acertar — aí elas saem daqui.</div>
     <button class="cta" id="homeBtn">Voltar à trilha</button>`;
     document.getElementById("homeBtn").addEventListener("click", renderHome);
+    window.scrollTo(0,0); snapshotSession();
     return;
   }
   app.innerHTML = `<h2 class="section">📕 Caderno de erros</h2>
     <div class="empty">Você tem <strong>${state.errors.length}</strong> questão(ões) para refazer. Acertou, sai do caderno. Errou de novo, continua aqui para a próxima revisão.</div>
     <button class="cta" id="startErr">Refazer questões erradas</button>`;
   document.getElementById("startErr").addEventListener("click", ()=>startQuiz("errors"));
-  window.scrollTo(0,0);
+  window.scrollTo(0,0); snapshotSession();
 }
 
 function renderSimuladoHome(){
@@ -256,6 +353,7 @@ function renderSimuladoHome(){
       <div class="empty">🔒 O simulado desbloqueia quando você concluir as 7 fases com pelo menos 60% em cada uma.<br><br>Progresso: <strong>${doneCount} de 7 fases</strong> concluídas.</div>
       <button class="cta" id="homeBtn">Continuar a trilha</button>`;
     document.getElementById("homeBtn").addEventListener("click", renderHome);
+    window.scrollTo(0,0); snapshotSession();
     return;
   }
   const last = state.simulado;
@@ -264,7 +362,7 @@ function renderSimuladoHome(){
     ${last?`<br><br>Último simulado: <strong>${last.pct}%</strong> (${last.hits}/${last.total}) em ${fmtTime(last.secs)}.`:""}</div>
     <button class="cta" id="startSim">Começar simulado</button>`;
   document.getElementById("startSim").addEventListener("click", ()=>startQuiz("simulado"));
-  window.scrollTo(0,0);
+  window.scrollTo(0,0); snapshotSession();
 }
 
 // Instalação (PWA)
@@ -285,4 +383,24 @@ window.addEventListener("appinstalled", ()=>{ document.getElementById("installBt
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
-renderHome();
+// Restaura exatamente onde parou (tela, questão, simulado, áudio)
+(function restore(){
+  const s = state.session;
+  if(!s || !s.view){ renderHome(); return; }
+  if(s.quiz && s.view.name==="quiz"){
+    quiz = {kind:s.quiz.kind, moduleId:s.quiz.moduleId, items:s.quiz.items, idx:s.quiz.idx,
+      answers:s.quiz.answers, baseElapsed:s.quiz.elapsedMs||0, startedAt:Date.now(), timerId:null};
+    view = {name:"quiz"};
+    setNav(s.quiz.kind==="errors" ? "errors" : s.quiz.kind==="simulado" ? "simulado" : "home");
+    renderQuestion(); startSimTimer();
+    return;
+  }
+  if(s.view.name==="module" && MODULES.some(m=>m.id===s.view.id)){
+    renderModule(s.view.id, s.scrollY||0);
+    return;
+  }
+  if(s.view.name==="result" && s.result){ view={name:"result"}; renderResult(s.result); return; }
+  if(s.view.name==="errors"){ renderErrors(); return; }
+  if(s.view.name==="simulado"){ renderSimuladoHome(); return; }
+  renderHome();
+})();
