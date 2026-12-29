@@ -4,7 +4,6 @@ const LETTERS = ["A","B","C","D","E"];
 let state = load();
 let view = {name:"home"};
 let quiz = null; // {kind:'module'|'errors'|'simulado', moduleId, items:[{mid,qi}], idx, answers:[], startedAt, timerId}
-let deferredInstall = null;
 
 function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
@@ -397,7 +396,8 @@ function renderSimuladoHome(){
   window.scrollTo(0,0); snapshotSession();
 }
 
-// Instalação (PWA) + tela cheia para foco
+// Detecção de app instalado (para a tela cheia) + tela cheia para foco
+// Sem botão "Instalar app" na interface: quem não instalou usa o menu do Chrome.
 // O atalho instalado antes da v4 pode guardar o display-mode antigo e nem
 // sempre reportar standalone; por isso a detecção é ampla e persistente.
 const INSTALLED_FLAG = "estudos-bnb-installed";
@@ -416,45 +416,21 @@ function displayModeInstalled(){
 function isInstalled(){
   return displayModeInstalled() || installedFlag();
 }
-function hideInstallBtn(){
-  const btn = document.getElementById("installBtn");
-  if(btn) btn.hidden = true;
-}
 if(displayModeInstalled()) markInstalled();
-if(isInstalled()) hideInstallBtn();
 ["standalone","fullscreen","minimal-ui"].forEach(mode=>{
   const mq = window.matchMedia(`(display-mode: ${mode})`);
   const onChange = ()=>{
     if(displayModeInstalled()) markInstalled();
-    if(isInstalled()) hideInstallBtn();
   };
   if(mq.addEventListener) mq.addEventListener("change", onChange);
 });
-// Chrome/Android: se o próprio navegador confirma o app instalado, some o botão.
+// Chrome/Android: se o navegador confirma o app instalado, grava a flag.
 if(navigator.getInstalledRelatedApps){
   navigator.getInstalledRelatedApps().then(apps=>{
-    if(apps && apps.length){ markInstalled(); hideInstallBtn(); }
+    if(apps && apps.length){ markInstalled(); }
   }).catch(()=>{});
 }
-window.addEventListener("beforeinstallprompt", e=>{
-  e.preventDefault();
-  if(isInstalled()){ hideInstallBtn(); return; }
-  deferredInstall = e;
-  document.getElementById("installBtn").hidden = false;
-});
-document.getElementById("installBtn").addEventListener("click", async ()=>{
-  if(!deferredInstall) return;
-  deferredInstall.prompt();
-  const choice = await deferredInstall.userChoice;
-  deferredInstall = null;
-  if(choice && choice.outcome === "accepted") markInstalled();
-  hideInstallBtn();
-});
-window.addEventListener("appinstalled", ()=>{
-  deferredInstall = null;
-  markInstalled();
-  hideInstallBtn();
-});
+window.addEventListener("appinstalled", ()=>{ markInstalled(); });
 // Tela cheia de verdade (some relógio/bateria/wifi): o navegador só aceita
 // requestFullscreen com interação, então tentamos a cada toque quando o app
 // está instalado — no máximo uma tentativa por toque, sem loop. Se sair da
