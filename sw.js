@@ -1,4 +1,4 @@
-const CACHE = "estudos-bnb-fgv-v4";
+const CACHE = "estudos-bnb-fgv-v5";
 const ASSETS = [
   ".", "index.html", "styles.css", "app.js", "data.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png",
@@ -18,6 +18,21 @@ self.addEventListener("activate", e=>{
 });
 self.addEventListener("fetch", e=>{
   if(e.request.method!=="GET") return;
+  const url = new URL(e.request.url);
+  // Código e manifest: rede primeiro, para a atualização valer na hora
+  // (cache antigo já escondeu correção nova). Offline cai para o cache.
+  const isCode = e.request.mode === "navigate"
+    || /\.(?:html|js|css|webmanifest)$/.test(url.pathname)
+    || url.pathname.endsWith("/");
+  if(isCode){
+    e.respondWith(
+      fetch(e.request).then(res=>{
+        if(res.ok){ const copy=res.clone(); caches.open(CACHE).then(c=>c.put(e.request,copy)); }
+        return res;
+      }).catch(()=>caches.match(e.request, {ignoreSearch:true}))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request, {ignoreSearch:true}).then(cached=>{
       const network = fetch(e.request).then(res=>{

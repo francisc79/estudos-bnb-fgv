@@ -12,6 +12,12 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://estudos-bnb-fgv.vercel.app/manifest.webmanifest"
+    }
+  ],
   "background_color": "#0A0A0A",
   "theme_color": "#0A0A0A",
   "icons": [

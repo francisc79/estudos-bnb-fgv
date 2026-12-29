@@ -398,18 +398,44 @@ function renderSimuladoHome(){
 }
 
 // Instalação (PWA) + tela cheia para foco
-function isInstalled(){
-  return window.matchMedia("(display-mode: standalone)").matches
-    || window.matchMedia("(display-mode: fullscreen)").matches
-    || window.navigator.standalone === true;
+// O atalho instalado antes da v4 pode guardar o display-mode antigo e nem
+// sempre reportar standalone; por isso a detecção é ampla e persistente.
+const INSTALLED_FLAG = "estudos-bnb-installed";
+function installedFlag(){
+  try{ return localStorage.getItem(INSTALLED_FLAG) === "1"; }catch(_){ return false; }
 }
-function hideInstallBtn(){ document.getElementById("installBtn").hidden = true; }
+function markInstalled(){
+  try{ localStorage.setItem(INSTALLED_FLAG, "1"); }catch(_){}
+}
+function displayModeInstalled(){
+  return ["standalone","fullscreen","minimal-ui"].some(mode=>
+    window.matchMedia(`(display-mode: ${mode})`).matches)
+    || window.navigator.standalone === true
+    || (document.referrer || "").startsWith("android-app://");
+}
+function isInstalled(){
+  return displayModeInstalled() || installedFlag();
+}
+function hideInstallBtn(){
+  const btn = document.getElementById("installBtn");
+  if(btn) btn.hidden = true;
+}
+if(displayModeInstalled()) markInstalled();
 if(isInstalled()) hideInstallBtn();
-["(display-mode: standalone)","(display-mode: fullscreen)"].forEach(q=>{
-  const mq = window.matchMedia(q);
-  const onChange = ()=>{ if(isInstalled()){ hideInstallBtn(); tryFullscreen(); } };
+["standalone","fullscreen","minimal-ui"].forEach(mode=>{
+  const mq = window.matchMedia(`(display-mode: ${mode})`);
+  const onChange = ()=>{
+    if(displayModeInstalled()) markInstalled();
+    if(isInstalled()) hideInstallBtn();
+  };
   if(mq.addEventListener) mq.addEventListener("change", onChange);
 });
+// Chrome/Android: se o próprio navegador confirma o app instalado, some o botão.
+if(navigator.getInstalledRelatedApps){
+  navigator.getInstalledRelatedApps().then(apps=>{
+    if(apps && apps.length){ markInstalled(); hideInstallBtn(); }
+  }).catch(()=>{});
+}
 window.addEventListener("beforeinstallprompt", e=>{
   e.preventDefault();
   if(isInstalled()){ hideInstallBtn(); return; }
@@ -419,29 +445,36 @@ window.addEventListener("beforeinstallprompt", e=>{
 document.getElementById("installBtn").addEventListener("click", async ()=>{
   if(!deferredInstall) return;
   deferredInstall.prompt();
-  await deferredInstall.userChoice;
+  const choice = await deferredInstall.userChoice;
   deferredInstall = null;
+  if(choice && choice.outcome === "accepted") markInstalled();
   hideInstallBtn();
 });
-window.addEventListener("appinstalled", ()=>{ deferredInstall = null; hideInstallBtn(); });
-// Tela cheia ao abrir instalado (gracioso: se o navegador bloquear, tenta no primeiro toque)
-let fullscreenTried = false;
+window.addEventListener("appinstalled", ()=>{
+  deferredInstall = null;
+  markInstalled();
+  hideInstallBtn();
+});
+// Tela cheia de verdade (some relógio/bateria/wifi): o navegador só aceita
+// requestFullscreen com interação, então tentamos a cada toque quando o app
+// está instalado — no máximo uma tentativa por toque, sem loop. Se sair da
+// tela cheia, o próximo toque tenta de novo.
 function tryFullscreen(){
   if(!isInstalled() || document.fullscreenElement) return;
   const el = document.documentElement;
-  if(el.requestFullscreen){
-    const p = el.requestFullscreen({navigationUI:"hide"});
-    if(p && p.catch) p.catch(()=>{});
+  const request = el.requestFullscreen || el.webkitRequestFullscreen;
+  if(!request) return;
+  try{
+    const p = request.call(el, {navigationUI:"hide"});
+    if(p && p.catch) p.catch(()=>{
+      try{ const q = request.call(el); if(q && q.catch) q.catch(()=>{}); }catch(_){}
+    });
+  }catch(_){
+    try{ const q = request.call(el); if(q && q.catch) q.catch(()=>{}); }catch(__){}
   }
 }
-if(isInstalled()){
-  tryFullscreen();
-  document.addEventListener("pointerdown", function firstTouch(){
-    if(fullscreenTried) return;
-    fullscreenTried = true;
-    tryFullscreen();
-  }, {once:true});
-}
+document.addEventListener("pointerdown", ()=>{ tryFullscreen(); }, {passive:true});
+document.addEventListener("touchend", ()=>{ tryFullscreen(); }, {passive:true});
 
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
