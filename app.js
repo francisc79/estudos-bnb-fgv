@@ -7,10 +7,10 @@ let quiz = null; // {kind:'module'|'errors'|'simulado', moduleId, items:[{mid,qi
 
 function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
-    s.session = s.session || null; s.audio = s.audio || {};
+    s.session = s.session || null; s.audio = s.audio || {}; s.watchedVideos = s.watchedVideos || [];
     return s;
   }}catch(e){}
-  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}};
+  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}, watchedVideos:[]};
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 // --- Persistência exata da sessão (retomar de onde parou) ---
@@ -86,7 +86,8 @@ const ICONS = {
   "circle-x": '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
   "trophy": '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-  "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'
+  "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  "clapperboard": '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'
 };
 function ic(name, size){
   const s = size || 20;
@@ -166,14 +167,54 @@ function renderModule(id, restoreScroll){
       <div class="macete">${ic("lightbulb",20)}<div><strong>Macete:</strong> ${esc(l.m)}</div></div>
       <p class="exemplo"><strong>Exemplo:</strong> ${esc(l.e)}</p></article>`;
   });
+  html += videosSection(m);
   html += `<button class="cta" id="startQuiz">${ic("list-checks",24)} ${st.done?"Refazer as 10 questões":"Responder as 10 questões da fase"}</button>
     <p style="color:var(--muted);line-height:1.5">Questões inéditas no estilo FGV, com gabarito comentado. Acerte pelo menos 60% para desbloquear a próxima fase.${st.best?` Seu melhor resultado: ${st.best}%.`:""}</p>`;
   app.innerHTML = html;
   document.getElementById("backBtn").addEventListener("click", renderHome);
   document.getElementById("startQuiz").addEventListener("click", ()=>startQuiz("module", id));
   wirePlayer(id);
+  wireVideos();
   if(restoreScroll){ requestAnimationFrame(()=>window.scrollTo(0, restoreScroll)); }
   else { window.scrollTo(0,0); if(state.session) state.session.lesson=null; snapshotSession(); }
+}
+
+// Vídeos oficiais do Banco Central (série "Pílulas É DA SUA CONTA", YouTube).
+// Embed youtube-nocookie preguiçoso: miniatura + play; o iframe só carrega ao
+// tocar, sem baixar/re-hospedar arquivo do BC. Precisa de internet.
+function videosSection(m){
+  if(!m.videos || !m.videos.length) return "";
+  const watched = state.watchedVideos || [];
+  const doneCount = m.videos.filter(v=>watched.includes(v.id)).length;
+  let html = `<section class="videos"><h3>${ic("clapperboard",22)} Vídeos do Banco Central</h3>
+    <p class="videos-note">Vídeos curtos oficiais do canal do Banco Central no YouTube (série Pílulas É DA SUA CONTA), por assunto desta fase. Precisam de internet para tocar.${doneCount?` Você já assistiu ${doneCount} de ${m.videos.length}.`:""}</p>
+    <div class="video-list">`;
+  m.videos.forEach(v=>{
+    const seen = watched.includes(v.id);
+    html += `<div class="video-item" data-video-item="${v.id}">
+      <button class="video-card" data-video="${v.id}" data-title="${esc(v.t)}" aria-label="Assistir: ${esc(v.t)}">
+        <span class="video-thumb"><img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy">
+        <span class="video-play">${ic("play",26)}</span>
+        ${seen?`<span class="video-seen">${ic("check",16)} Assistido</span>`:""}</span>
+        <span class="video-title">${esc(v.t)}</span>
+      </button></div>`;
+  });
+  html += `</div></section>`;
+  return html;
+}
+function wireVideos(){
+  app.querySelectorAll("[data-video]").forEach(btn=>btn.addEventListener("click", ()=>{
+    const id = btn.dataset.video, title = btn.dataset.title;
+    const item = btn.closest("[data-video-item]");
+    if(!item) return;
+    const pod = document.getElementById("pod");
+    if(pod && !pod.paused){ pod.pause(); const pb=document.getElementById("playBtn"); if(pb) pb.innerHTML=ic("play",30); }
+    item.innerHTML = `<div class="video-embed"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${esc(title)} — Banco Central do Brasil" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <p class="video-title playing">${esc(title)}</p>`;
+    state.watchedVideos = state.watchedVideos || [];
+    if(!state.watchedVideos.includes(id)){ state.watchedVideos.push(id); save(); }
+    snapshotSession();
+  }));
 }
 
 function wirePlayer(moduleId){

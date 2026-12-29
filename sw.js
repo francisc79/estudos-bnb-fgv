@@ -1,4 +1,4 @@
-const CACHE = "estudos-bnb-fgv-v6";
+const CACHE = "estudos-bnb-fgv-v7";
 const ASSETS = [
   ".", "index.html", "styles.css", "app.js", "data.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png",
@@ -19,6 +19,7 @@ self.addEventListener("activate", e=>{
 self.addEventListener("fetch", e=>{
   if(e.request.method!=="GET") return;
   const url = new URL(e.request.url);
+  if(url.origin !== self.location.origin) return; // YouTube/miniaturas: rede direta, sem cache
   // Código e manifest: rede primeiro, para a atualização valer na hora
   // (cache antigo já escondeu correção nova). Offline cai para o cache.
   const isCode = e.request.mode === "navigate"
