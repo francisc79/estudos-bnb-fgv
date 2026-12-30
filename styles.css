@@ -194,10 +194,14 @@ button:active:not(:disabled){transform:scale(.97)}
 .watched-group.open>.video-list{padding-top:12px}
 @media (prefers-reduced-motion: reduce){.watched-group{transition:none}}
 
-/* Configurações (engrenagem no topo + overlay) */
-.settings-btn{position:relative;flex:0 0 auto;width:48px;height:48px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
-.settings-btn:active{transform:scale(.94)}
-.sync-error-dot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg)}
+/* Configurações: botão circular flutuante no canto inferior esquerdo (estilo sidebar do Muse) + overlay */
+.top-icon-btn{position:relative;flex:0 0 auto;width:48px;height:48px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.top-icon-btn:active{transform:scale(.94)}
+.settings-fab{position:fixed;left:calc(16px + env(safe-area-inset-left));bottom:calc(80px + env(safe-area-inset-bottom));z-index:20;width:56px;height:56px;border:1px solid #3A3A3E;border-radius:50%;background:#2C2C2E;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.settings-fab .lic{width:26px;height:26px}
+.settings-fab:active{transform:scale(.94)}
+body{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
+.sync-error-dot{position:absolute;top:5px;right:5px;width:12px;height:12px;border-radius:50%;background:var(--red);border:2px solid #2C2C2E}
 .sync-error-dot[hidden]{display:none}
 body.settings-open{overflow:hidden}
 .settings-overlay{position:fixed;inset:0;z-index:30;background:var(--overlay-bg);overflow-y:auto;animation:screenIn .22s ease both}
@@ -205,8 +209,8 @@ body.settings-open{overflow:hidden}
 .settings-summary{display:flex;align-items:center;gap:8px;color:var(--green-strong);font-weight:700;margin-bottom:14px}
 @media (prefers-reduced-motion: reduce){.settings-overlay,.settings-sheet{animation:none}}
 
-body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code{transition:background-color .25s ease,color .25s ease,border-color .25s ease,transform .15s ease}
-@media (prefers-reduced-motion: reduce){body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code{transition:none}}
+body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.top-icon-btn,.settings-fab,.video-card,.watched-toggle,.sync-input,.sync-code{transition:background-color .25s ease,color .25s ease,border-color .25s ease,transform .15s ease}
+@media (prefers-reduced-motion: reduce){body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.top-icon-btn,.settings-fab,.video-card,.watched-toggle,.sync-input,.sync-code{transition:none}}
 
 /* Simulado por matéria */
 .subject-heading{margin-top:22px}
@@ -227,3 +231,35 @@ body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.q
 .review-item.bad .review-line .lic{color:var(--red)}
 .review-line strong{color:var(--text)}
 .review-why{margin-top:8px;color:var(--lesson-text)}
+
+/* Histórico em barra lateral (gaveta da esquerda) */
+.topbar .brand{flex:1}
+.history-btn{color:var(--muted)}
+body.history-open{overflow:hidden}
+.history-overlay{position:fixed;inset:0;z-index:30;background:var(--overlay-bg);animation:historyFade .22s ease both}
+@keyframes historyFade{from{opacity:0}to{opacity:1}}
+@keyframes historySlide{from{transform:translateX(-100%)}to{transform:none}}
+.history-drawer{position:absolute;top:0;left:0;bottom:0;width:min(86vw,380px);background:var(--bg);border-right:1px solid var(--border);overflow-y:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));animation:historySlide .26s ease both}
+.history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.history-head h2.section{margin:0}
+.history-close{flex:0 0 auto;width:44px;height:44px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--orange);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.history-close:active{transform:scale(.94)}
+.history-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.history-stat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 8px;text-align:center}
+.history-stat .lic{color:var(--orange)}
+.history-stat strong{display:block;font-size:20px;margin:4px 0 2px}
+.history-stat span{color:var(--muted);font-size:12px;line-height:1.3;display:block}
+.history-heading{display:flex;align-items:center;gap:8px;font-size:16px;margin:16px 0 10px}
+.history-heading .lic{color:var(--orange)}
+.history-day{color:var(--muted);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin:14px 0 8px}
+.history-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:9px}
+.history-row-icon{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:var(--card2);border:1px solid var(--orange);color:var(--orange);display:flex;align-items:center;justify-content:center}
+.history-row-icon.done{border-color:var(--green);color:var(--green)}
+.history-row-main{flex:1;min-width:0}
+.history-row-main strong{display:block;font-size:15px;line-height:1.35}
+.history-row-main span{color:var(--muted);font-size:13px;line-height:1.4;display:block;margin-top:2px}
+.history-pct{flex:0 0 auto;font-size:18px;font-weight:900;color:var(--orange)}
+.history-pct.ok{color:var(--green-strong)}
+.history-empty,.history-note{color:var(--muted);line-height:1.55;font-size:14px}
+.history-note{margin-top:16px}
+@media (prefers-reduced-motion: reduce){.history-overlay,.history-drawer{animation:none}}

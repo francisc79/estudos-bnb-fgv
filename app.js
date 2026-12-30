@@ -8,12 +8,12 @@ let quiz = null; // {kind:'module'|'errors'|'simulado'|'subject', moduleId, subj
 function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
     s.session = s.session || null; s.audio = s.audio || {}; s.watchedVideos = s.watchedVideos || [];
-    s.subjectSims = s.subjectSims || {};
+    s.subjectSims = s.subjectSims || {}; s.simHistory = Array.isArray(s.simHistory) ? s.simHistory : [];
     s.updatedAt = s.updatedAt || 0;
     delete s.theme; delete s.themeAt; // modo claro removido: ignora tema salvo antigo
     return s;
   }}catch(e){}
-  return {modules:{}, errors:[], simulado:null, subjectSims:{}, days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0};
+  return {modules:{}, errors:[], simulado:null, subjectSims:{}, simHistory:[], days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0};
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
@@ -107,6 +107,9 @@ const ICONS = {
   "languages": '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
   "calculator": '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
   "cpu": '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+  "panel-left": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  "history": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  "calendar-days": '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/>',
   "clapperboard": '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'
 };
 function ic(name, size){
@@ -131,6 +134,25 @@ function shuffled(arr){
   const a = arr.slice();
   for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
   return a;
+}
+
+// Banco de questões: as 10 originais de cada fase são as da trilha;
+// extraQuestions (fases 5, 6 e 7) só entram nos simulados, para refazer
+// várias vezes sem repetir sempre o mesmo conjunto. qi >= 10 aponta para
+// o banco extra, sem mudar desbloqueio, progresso nem estado salvo.
+function moduleQuestions(m, includeExtra){
+  return includeExtra ? m.questions.concat(m.extraQuestions||[]) : m.questions;
+}
+function questionAt(mid, qi){
+  const m = MODULES.find(x=>x.id===mid);
+  if(!m) return null;
+  return qi < m.questions.length ? m.questions[qi] : (m.extraQuestions||[])[qi-m.questions.length];
+}
+function subjectPoolSize(subj){
+  return subj.modules.reduce((n,mid)=>{
+    const m = MODULES.find(x=>x.id===mid);
+    return n + (m ? moduleQuestions(m,true).length : 0);
+  },0);
 }
 
 function setNav(name){
@@ -425,14 +447,14 @@ function startQuiz(kind, moduleId, subjectId){
     items = state.errors.map(k=>{ const [mid,qi]=k.split(":"); return {mid, qi:+qi}; });
   } else if(kind==="simulado"){
     const pool = [];
-    MODULES.forEach(m=>m.questions.forEach((_,qi)=>pool.push({mid:m.id, qi})));
+    MODULES.forEach(m=>moduleQuestions(m,true).forEach((_,qi)=>pool.push({mid:m.id, qi})));
     items = shuffled(pool).slice(0,20);
   } else if(kind==="subject"){
     const subj = subjectSim(subjectId);
     const pool = [];
     subj.modules.forEach(mid=>{
       const m = MODULES.find(x=>x.id===mid);
-      m.questions.forEach((_,qi)=>pool.push({mid, qi}));
+      moduleQuestions(m,true).forEach((_,qi)=>pool.push({mid, qi}));
     });
     // Alternativas embaralhadas: os comentários não citam letra, então o
     // gabarito comentado continua certo (perm guarda a ordem exibida).
@@ -479,7 +501,7 @@ function stopTimer(){
 function renderQuestion(){
   const item = quiz.items[quiz.idx];
   const m = MODULES.find(x=>x.id===item.mid);
-  const [q, options, correct, why] = m.questions[item.qi];
+  const [q, options, correct, why] = questionAt(item.mid, item.qi);
   // Alternativas na ordem embaralhada (simulado por matéria); sem perm, ordem original.
   const perm = item.perm || options.map((_,i)=>i);
   const shownOptions = perm.map(i=>options[i]);
@@ -558,6 +580,18 @@ function showFeedback(chosen, correct, why){
   });
 }
 
+// Histórico de tentativas de simulado (matéria e completo), salvo no
+// estado do aparelho e sincronizado entre aparelhos pelo mesmo código.
+const SIM_HISTORY_MAX = 100;
+function recordSimHistory(entry){
+  state.simHistory = Array.isArray(state.simHistory) ? state.simHistory : [];
+  state.simHistory.unshift(entry);
+  state.simHistory = state.simHistory.slice(0, SIM_HISTORY_MAX);
+}
+function simHistoryId(kind, subjectId, at){
+  return kind + ":" + (subjectId||"completo") + ":" + at;
+}
+
 function finishQuiz(timedOut){
   stopTimer(); touchDay();
   const total = quiz.items.length;
@@ -589,17 +623,20 @@ function finishQuiz(timedOut){
     state.subjectSims = state.subjectSims || {};
     const prev = state.subjectSims[subj.id] || {bestPct:0, attempts:0};
     const bestPct = Math.max(prev.bestPct||0, pct);
+    const atIso = new Date().toISOString();
     state.subjectSims[subj.id] = {
       bestPct, attempts:(prev.attempts||0)+1,
-      lastPct:pct, hits, total, secs, at:new Date().toISOString()
+      lastPct:pct, hits, total, secs, at:atIso
     };
+    recordSimHistory({id:simHistoryId("subject", subj.id, atIso), kind:"subject",
+      subjectId:subj.id, name:subj.name, hits, total, pct, secs, at:atIso});
     extra = `<p class="result-note">${ic("clock",20)} Tempo: <strong>${fmtTime(secs)}</strong> de ${fmtTime(SUBJECT_LIMIT_MS/1000)}${timedOut?" · tempo esgotado":""}</p>
       <p class="result-note">${ic("trophy",20)} Melhor resultado em ${esc(subj.name)}: <strong>${bestPct}%</strong></p>`;
     // Gabarito comentado ao final, questão por questão.
     bySubject = `<div class="review"><h3>${ic("list-checks",22)} Gabarito comentado</h3>` +
       quiz.items.map((item,i)=>{
         const m = MODULES.find(x=>x.id===item.mid);
-        const [q, options, correct, why] = m.questions[item.qi];
+        const [q, options, correct, why] = questionAt(item.mid, item.qi);
         const perm = item.perm || options.map((_,j)=>j);
         const shownCorrect = perm.indexOf(correct);
         const a = quiz.answers.find(x=>x.mid===item.mid && x.qi===item.qi);
@@ -614,7 +651,10 @@ function finishQuiz(timedOut){
   }
   if(quiz.kind==="simulado"){
     const secs = Math.round(quizElapsedMs()/1000);
-    state.simulado = {pct, hits, total, secs, at:new Date().toISOString()};
+    const atIso = new Date().toISOString();
+    state.simulado = {pct, hits, total, secs, at:atIso};
+    recordSimHistory({id:simHistoryId("simulado", null, atIso), kind:"simulado",
+      subjectId:null, name:"Simulado completo", hits, total, pct, secs, at:atIso});
     const agg = {};
     quiz.answers.forEach(a=>{
       const m = MODULES.find(x=>x.id===a.mid);
@@ -692,7 +732,7 @@ function renderSimuladoHome(){
     const cont = inProgress && inProgress.kind==="subject" && inProgress.subjectId===subj.id;
     const sub = cont
       ? `Em andamento · questão ${inProgress.idx+1} de ${inProgress.items.length} · toque para continuar`
-      : `${subj.detail} · ${SUBJECT_QUESTIONS} questões · ${fmtTime(SUBJECT_LIMIT_MS/1000)}${best?` · melhor resultado ${best.bestPct}%`:" · ainda não fez"}`;
+      : `${subj.detail} · ${SUBJECT_QUESTIONS} de ${subjectPoolSize(subj)} questões · ${fmtTime(SUBJECT_LIMIT_MS/1000)}${best?` · melhor resultado ${best.bestPct}%`:" · ainda não fez"}`;
     html += `<button class="module-card ${cont?"current":""}" style="--i:${i}" data-subject="${subj.id}">
       <span class="module-num subject-icon">${ic(subj.icon,24)}</span>
       <span class="module-info"><strong>${esc(subj.name)}</strong><span>${sub}</span>
@@ -765,6 +805,17 @@ async function syncRpc(name, body){
 // Mesclagem sem perder progresso: fases concluídas e melhores resultados
 // nunca voltam atrás, erros/dias/vídeos assistidos são união, e a rodada
 // em andamento (session) vale a do aparelho que salvou por último.
+function mergeSimHistory(a, b){
+  const byId = new Map();
+  [...(Array.isArray(a)?a:[]), ...(Array.isArray(b)?b:[])].forEach(e=>{
+    if(!e || !e.at) return;
+    const id = e.id || simHistoryId(e.kind||"simulado", e.subjectId||null, e.at);
+    if(!byId.has(id)) byId.set(id, {...e, id});
+  });
+  return [...byId.values()]
+    .sort((x,y)=>String(y.at).localeCompare(String(x.at)))
+    .slice(0, SIM_HISTORY_MAX);
+}
 function mergeStates(local, remote){
   if(!remote) return local;
   const newer = (remote.updatedAt||0) > (local.updatedAt||0) ? remote : local;
@@ -777,6 +828,7 @@ function mergeStates(local, remote){
     audio: {...(local.audio||{}), ...(remote.audio||{}), ...(newer.audio||{})},
     watchedVideos: [...new Set([...(local.watchedVideos||[]), ...(remote.watchedVideos||[])])],
     subjectSims: {},
+    simHistory: mergeSimHistory(local.simHistory, remote.simHistory),
     updatedAt: Math.max(local.updatedAt||0, remote.updatedAt||0)
   };
   // Melhor resultado por matéria nunca volta atrás; o último vale o mais recente.
@@ -998,11 +1050,127 @@ function wireSync(){
   });
 }
 
+
+// Histórico em barra lateral (gaveta da esquerda, como a do chat):
+// resultados de simulados, fases concluídas, dias e sequência de estudo.
+// Os resultados ficam salvos neste aparelho e, com o código conectado,
+// sincronizados entre celular e computador.
+function studyStreak(){
+  const days = new Set(state.days||[]);
+  if(!days.size) return 0;
+  const d = new Date(); d.setHours(12,0,0,0);
+  const key = (x)=>x.toISOString().slice(0,10);
+  if(!days.has(key(d))) d.setDate(d.getDate()-1); // sequência vale até ontem
+  let streak = 0;
+  while(days.has(key(d))){ streak++; d.setDate(d.getDate()-1); }
+  return streak;
+}
+function historyEntries(){
+  // Tentativas salvas + último resultado antigo (antes do histórico existir),
+  // sem duplicar: o id legado é determinístico a partir da data salva.
+  const entries = [...(Array.isArray(state.simHistory)?state.simHistory:[])];
+  const ids = new Set(entries.map(e=>e.id));
+  Object.entries(state.subjectSims||{}).forEach(([id,v])=>{
+    if(!v || !v.at) return;
+    const eid = simHistoryId("subject", id, v.at);
+    if(ids.has(eid)) return;
+    const subj = subjectSim(id);
+    entries.push({id:eid, kind:"subject", subjectId:id,
+      name:subj?subj.name:id, hits:v.hits||0, total:v.total||0,
+      pct:(v.lastPct!=null?v.lastPct:v.bestPct)||0, secs:v.secs||0, at:v.at});
+  });
+  if(state.simulado && state.simulado.at){
+    const eid = simHistoryId("simulado", null, state.simulado.at);
+    if(!ids.has(eid)){
+      const v = state.simulado;
+      entries.push({id:eid, kind:"simulado", subjectId:null, name:"Simulado completo",
+        hits:v.hits||0, total:v.total||0, pct:v.pct||0, secs:v.secs||0, at:v.at});
+    }
+  }
+  return entries.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+}
+function historyDayLabel(iso){
+  const d = new Date(iso);
+  if(isNaN(d)) return "";
+  const today = new Date(); today.setHours(12,0,0,0);
+  const that = new Date(d); that.setHours(12,0,0,0);
+  const diff = Math.round((today-that)/86400000);
+  if(diff===0) return "Hoje";
+  if(diff===1) return "Ontem";
+  return d.toLocaleDateString("pt-BR", {day:"2-digit", month:"short", year:"numeric"});
+}
+function historyHtml(){
+  const done = MODULES.filter(m=>modState(m.id).done);
+  const streak = studyStreak();
+  let html = `<div class="history-summary">
+    <div class="history-stat">${ic("calendar-days",22)}<strong>${(state.days||[]).length}</strong><span>dia(s) de estudo</span></div>
+    <div class="history-stat">${ic("flame",22)}<strong>${streak}</strong><span>dia(s) seguidos</span></div>
+    <div class="history-stat">${ic("trophy",22)}<strong>${done.length}/${MODULES.length}</strong><span>fases concluídas</span></div>
+  </div>`;
+  if(done.length){
+    html += `<h3 class="history-heading">${ic("check",20)} Fases concluídas</h3>` +
+      done.map(m=>`<div class="history-row">
+        <span class="history-row-icon done">${ic("check",18)}</span>
+        <span class="history-row-main"><strong>Fase ${m.num} — ${esc(m.title)}</strong>
+        <span>Melhor resultado ${modState(m.id).best}%</span></span></div>`).join("");
+  }
+  const entries = historyEntries();
+  html += `<h3 class="history-heading">${ic("timer",20)} Simulados</h3>`;
+  if(!entries.length){
+    html += `<p class="history-empty">Nenhum simulado feito ainda. Quando você fizer um simulado por matéria ou o completo, o resultado aparece aqui com data, acertos e tempo.</p>`;
+  } else {
+    let lastDay = null;
+    entries.forEach(e=>{
+      const day = historyDayLabel(e.at);
+      if(day !== lastDay){ html += `<p class="history-day">${esc(day)}</p>`; lastDay = day; }
+      const subj = e.subjectId ? subjectSim(e.subjectId) : null;
+      const icon = subj ? subj.icon : "timer";
+      const when = new Date(e.at).toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"});
+      html += `<div class="history-row">
+        <span class="history-row-icon">${ic(icon,18)}</span>
+        <span class="history-row-main"><strong>${esc(e.name||"Simulado")}</strong>
+        <span>${e.hits}/${e.total} acertos · ${fmtTime(e.secs||0)} · ${when}</span></span>
+        <span class="history-pct ${e.pct>=60?"ok":""}">${e.pct}%</span></div>`;
+    });
+  }
+  html += `<p class="history-note">${syncCode()
+    ? "Resultados salvos neste aparelho e sincronizados entre seus aparelhos pelo código."
+    : "Resultados salvos neste aparelho. Conecte a sincronização na engrenagem para ver também no outro aparelho."}</p>`;
+  return html;
+}
+function openHistory(){
+  closeHistory(); closeSettings();
+  const overlay = document.createElement("div");
+  overlay.className = "history-overlay";
+  overlay.id = "historyOverlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", "Histórico de estudos");
+  overlay.innerHTML = `<aside class="history-drawer">
+    <div class="history-head">
+      <h2 class="section">${ic("history",24)} Histórico</h2>
+      <button class="history-close" id="historyClose" aria-label="Fechar histórico">${ic("arrow-left",22)}</button>
+    </div>
+    ${historyHtml()}
+  </aside>`;
+  document.body.appendChild(overlay);
+  document.body.classList.add("history-open");
+  document.getElementById("historyClose").addEventListener("click", closeHistory);
+  overlay.addEventListener("click", (e)=>{ if(e.target === overlay) closeHistory(); });
+}
+function closeHistory(){
+  const overlay = document.getElementById("historyOverlay");
+  if(overlay) overlay.remove();
+  document.body.classList.remove("history-open");
+}
+const historyBtn = document.getElementById("historyBtn");
+if(historyBtn) historyBtn.addEventListener("click", openHistory);
+
 // Configurações em overlay sobre a tela atual (não interrompe questão,
 // vídeo nem podcast em andamento). A sincronização mora aqui, fora da
 // home, para não tirar a concentração do estudo.
 function openSettings(){
-  closeSettings();
+  closeSettings(); closeHistory();
   const code = syncCode();
   const overlay = document.createElement("div");
   overlay.className = "settings-overlay";
@@ -1027,7 +1195,7 @@ function closeSettings(){
   if(overlay) overlay.remove();
   document.body.classList.remove("settings-open");
 }
-document.addEventListener("keydown", (e)=>{ if(e.key === "Escape") closeSettings(); });
+document.addEventListener("keydown", (e)=>{ if(e.key === "Escape"){ closeSettings(); closeHistory(); } });
 const settingsBtn = document.getElementById("settingsBtn");
 if(settingsBtn) settingsBtn.addEventListener("click", openSettings);
 
