@@ -95,6 +95,8 @@ const ICONS = {
   "refresh-cw": '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   "cloud": '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
   "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  "maximize": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  "minimize": '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   "clapperboard": '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'
 };
 function ic(name, size){
@@ -223,8 +225,10 @@ function wireVideos(root){
     // fim evitam sugestões; cc_load_policy=0 sem legenda automática.
     const params = "autoplay=1&controls=0&rel=0&modestbranding=1&iv_load_policy=3&cc_load_policy=0&disablekb=1&fs=0&playsinline=1&enablejsapi=1";
     item.innerHTML = `<div class="video-embed">
-        <iframe src="https://www.youtube-nocookie.com/embed/${id}?${params}" title="${esc(title)} — Banco Central do Brasil" loading="lazy" allow="accelerometer; autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <iframe src="https://www.youtube-nocookie.com/embed/${id}?${params}" title="${esc(title)} — Banco Central do Brasil" loading="lazy" allow="accelerometer; autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <div class="video-cover" hidden><img src="https://img.youtube.com/vi/${id}/hqdefault.jpg" alt=""><span class="video-cover-play">${ic("play",30)}</span></div>
         <button class="video-toggle" aria-label="Pausar vídeo"><span class="video-toggle-icon">${ic("pause",34)}</span></button>
+        <button class="video-fs" aria-label="Aumentar a tela">${ic("maximize",18)}</button>
       </div>
       <p class="video-title playing">${esc(title)}</p>`;
     state.watchedVideos = state.watchedVideos || [];
@@ -233,7 +237,29 @@ function wireVideos(root){
     const iframe = item.querySelector("iframe");
     const toggle = item.querySelector(".video-toggle");
     const icon = item.querySelector(".video-toggle-icon");
+    const embed = item.querySelector(".video-embed");
+    const cover = item.querySelector(".video-cover");
+    const fsBtn = item.querySelector(".video-fs");
     let playing = true, flashTimer = null;
+    // Pausado: cobre o player com a miniatura + play, escondendo o overlay
+    // de sugestões/logo do YouTube. Tocando: nada por cima.
+    const setPausedUI = paused=>{ cover.hidden = !paused; };
+    fsBtn.addEventListener("click", e=>{
+      e.stopPropagation(); e.preventDefault();
+      if(document.fullscreenElement || document.webkitFullscreenElement){
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        const req = embed.requestFullscreen || embed.webkitRequestFullscreen;
+        if(req){ const p = req.call(embed); if(p && p.catch) p.catch(()=>{}); }
+      }
+    });
+    const onFsChange = ()=>{
+      const fs = document.fullscreenElement === embed || document.webkitFullscreenElement === embed;
+      fsBtn.innerHTML = ic(fs ? "minimize" : "maximize", 18);
+      fsBtn.setAttribute("aria-label", fs ? "Sair da tela cheia" : "Aumentar a tela");
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
     const flash = name=>{
       icon.innerHTML = ic(name,34);
       icon.classList.remove("show"); void icon.offsetWidth; icon.classList.add("show");
@@ -248,8 +274,9 @@ function wireVideos(root){
       playing = !playing;
       command(playing ? "playVideo" : "pauseVideo");
       toggle.setAttribute("aria-label", playing ? "Pausar vídeo" : "Continuar vídeo");
+      setPausedUI(!playing);
       flash(playing ? "play" : "pause");
-      if(!playing){ clearTimeout(flashTimer); icon.innerHTML = ic("play",34); icon.classList.add("show"); }
+      if(!playing){ clearTimeout(flashTimer); icon.classList.remove("show"); }
     });
     // Escuta o estado do player: ao terminar, volta pra miniatura (sem tela
     // de sugestões do YouTube) mantendo o selo Assistido.
@@ -260,14 +287,17 @@ function wireVideos(root){
       const st = data && data.info && typeof data.info.playerState==="number" ? data.info.playerState : null;
       if(st===0){
         window.removeEventListener("message", onMsg);
+        document.removeEventListener("fullscreenchange", onFsChange);
+        document.removeEventListener("webkitfullscreenchange", onFsChange);
+        if(document.fullscreenElement === embed && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
         item.innerHTML = `<button class="video-card" data-video="${id}" data-title="${esc(title)}" aria-label="Assistir de novo: ${esc(title)}">
           <span class="video-thumb"><img src="https://img.youtube.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy">
           <span class="video-play">${ic("play",26)}</span>
           <span class="video-seen">${ic("check",16)} Assistido</span></span>
           <span class="video-title">${esc(title)}</span></button>`;
         wireVideos(item);
-      } else if(st===1 && !playing){ playing=true; }
-      else if(st===2 && playing){ /* pausa externa: mantém ícone de play */ playing=false; icon.innerHTML=ic("play",34); icon.classList.add("show"); }
+      } else if(st===1){ playing=true; setPausedUI(false); toggle.setAttribute("aria-label","Pausar vídeo"); }
+      else if(st===2){ playing=false; setPausedUI(true); icon.classList.remove("show"); toggle.setAttribute("aria-label","Continuar vídeo"); }
     };
     window.addEventListener("message", onMsg);
     iframe.addEventListener("load", ()=>{
