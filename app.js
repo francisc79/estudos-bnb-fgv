@@ -562,61 +562,8 @@ function renderSimuladoHome(){
   window.scrollTo(0,0); snapshotSession();
 }
 
-// Detecção de app instalado (para a tela cheia) + tela cheia para foco
-// Sem botão "Instalar app" na interface: quem não instalou usa o menu do Chrome.
-// O atalho instalado antes da v4 pode guardar o display-mode antigo e nem
-// sempre reportar standalone; por isso a detecção é ampla e persistente.
-const INSTALLED_FLAG = "estudos-bnb-installed";
-function installedFlag(){
-  try{ return localStorage.getItem(INSTALLED_FLAG) === "1"; }catch(_){ return false; }
-}
-function markInstalled(){
-  try{ localStorage.setItem(INSTALLED_FLAG, "1"); }catch(_){}
-}
-function displayModeInstalled(){
-  return ["standalone","fullscreen","minimal-ui"].some(mode=>
-    window.matchMedia(`(display-mode: ${mode})`).matches)
-    || window.navigator.standalone === true
-    || (document.referrer || "").startsWith("android-app://");
-}
-function isInstalled(){
-  return displayModeInstalled() || installedFlag();
-}
-if(displayModeInstalled()) markInstalled();
-["standalone","fullscreen","minimal-ui"].forEach(mode=>{
-  const mq = window.matchMedia(`(display-mode: ${mode})`);
-  const onChange = ()=>{
-    if(displayModeInstalled()) markInstalled();
-  };
-  if(mq.addEventListener) mq.addEventListener("change", onChange);
-});
-// Chrome/Android: se o navegador confirma o app instalado, grava a flag.
-if(navigator.getInstalledRelatedApps){
-  navigator.getInstalledRelatedApps().then(apps=>{
-    if(apps && apps.length){ markInstalled(); }
-  }).catch(()=>{});
-}
-window.addEventListener("appinstalled", ()=>{ markInstalled(); });
-// Tela cheia de verdade (some relógio/bateria/wifi): o navegador só aceita
-// requestFullscreen com interação, então tentamos a cada toque quando o app
-// está instalado — no máximo uma tentativa por toque, sem loop. Se sair da
-// tela cheia, o próximo toque tenta de novo.
-function tryFullscreen(){
-  if(!isInstalled() || document.fullscreenElement) return;
-  const el = document.documentElement;
-  const request = el.requestFullscreen || el.webkitRequestFullscreen;
-  if(!request) return;
-  try{
-    const p = request.call(el, {navigationUI:"hide"});
-    if(p && p.catch) p.catch(()=>{
-      try{ const q = request.call(el); if(q && q.catch) q.catch(()=>{}); }catch(_){}
-    });
-  }catch(_){
-    try{ const q = request.call(el); if(q && q.catch) q.catch(()=>{}); }catch(__){}
-  }
-}
-document.addEventListener("pointerdown", ()=>{ tryFullscreen(); }, {passive:true});
-document.addEventListener("touchend", ()=>{ tryFullscreen(); }, {passive:true});
+// Sem tela cheia automática (decisão do usuário): o app abre normal, com a
+// barra de status do celular visível. Tela cheia só pelo botão do vídeo.
 
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
