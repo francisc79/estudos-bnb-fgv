@@ -1,7 +1,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 :root{color-scheme:dark;--bg:#0A0A0A;--card:#1C1C1E;--card2:#232326;--orange:#FF6A00;--text:#fff;--muted:#A1A1AA;--green:#22C55E;--green-strong:#4ADE80;--red:#EF4444;--border:#2E2E33;--topbar-bg:rgba(10,10,10,.96);--bottombar-bg:#111113;--progress-track:#2A2A2E;--lesson-text:#E4E4E7;--disabled-bg:#3F3F46;--seen-bg:rgba(21,128,61,.94);--overlay-bg:rgba(0,0,0,.72);--card-shadow:none}
 html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
-body{padding-bottom:116px}
+body{padding-bottom:152px}
 /* Overlay aberto: fundo travado (body fixo via JS na posição atual),
    sem vazamento de rolagem para a tela de trás no Android/Chrome. */
 html.overlay-open,body.overlay-open{overflow:hidden;overscroll-behavior:none}
@@ -69,11 +69,12 @@ h2.section{font-size:21px;margin:8px 0 12px;line-height:1.25}
 .result table{width:100%;border-collapse:collapse;margin:16px 0;text-align:left}
 .result td{padding:10px 6px;border-bottom:1px solid var(--border)}
 .result td:last-child{text-align:right;font-weight:700}
-/* Barra inferior suspensa, em pílula flutuante (estilo barra do chat) */
-.bottombar{position:fixed;left:calc(16px + env(safe-area-inset-left));right:calc(16px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;display:flex;gap:4px;max-width:560px;margin:0 auto;padding:6px;background:rgba(28,28,30,.92);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.09);border-radius:999px;box-shadow:0 14px 34px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07)}
-.nav-btn{flex:1;background:none;border:0;border-radius:999px;color:var(--muted);font-size:22px;padding:8px 4px;cursor:pointer;min-height:56px}
-.nav-btn span{display:block;font-size:13px;margin-top:2px}
-.nav-btn.active{color:var(--orange);background:rgba(255,106,0,.14)}
+/* Barra inferior igual à do chat: botões soltos, sem cápsula/fundo em volta,
+   sobre degradê que apaga o conteúdo antes de ele chegar nos botões. */
+.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;align-items:flex-end;height:calc(140px + env(safe-area-inset-bottom));padding:0 calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:linear-gradient(to bottom,rgba(10,10,10,0) 0%,rgba(10,10,10,.45) 32%,rgba(10,10,10,.88) 54%,#0A0A0A 70%,#0A0A0A 100%);pointer-events:none}
+.nav-btn{flex:1;background:none;border:0;border-radius:0;box-shadow:none;color:var(--muted);font-size:22px;padding:8px 4px;cursor:pointer;min-height:56px;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.nav-btn span{display:block;font-size:12px;margin-top:2px}
+.nav-btn.active{color:var(--orange);background:none}
 .empty{color:var(--muted);line-height:1.6;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:20px}
 .timer{font-size:20px;font-weight:800;color:var(--orange)}
 
@@ -107,8 +108,8 @@ h2.section .lic{color:var(--orange)}
 .empty-icon{color:var(--orange);display:inline-flex;vertical-align:-4px}
 
 /* Tela cheia + áreas seguras (sem barra de status/navegação) */
-/* Espaço para a pílula flutuante não esconder o fim do conteúdo */
-body{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
+/* Espaço para o fim do conteúdo não ficar preso no degradê da barra */
+body{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
 .topbar{padding-top:calc(12px + env(safe-area-inset-top));padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
 main{padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
 
