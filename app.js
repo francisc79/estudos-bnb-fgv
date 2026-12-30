@@ -77,6 +77,8 @@ const ICONS = {
   "check": '<path d="M20 6 9 17l-5-5"/>',
   "lock": '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+  "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+  "chevron-up": '<path d="m18 15-6-6-6 6"/>',
   "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   "headphones": '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"/><path d="M3 14v-3a9 9 0 0 1 18 0v3"/>',
   "play": '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
@@ -193,31 +195,63 @@ function renderModule(id, restoreScroll){
 // Vídeos oficiais do Banco Central (série "Pílulas É DA SUA CONTA", YouTube).
 // Embed youtube-nocookie preguiçoso: miniatura + play; o iframe só carrega ao
 // tocar, sem baixar/re-hospedar arquivo do BC. Precisa de internet.
-function videosSection(m){
-  if(!m.videos || !m.videos.length) return "";
-  const watched = state.watchedVideos || [];
-  const doneCount = m.videos.filter(v=>watched.includes(v.id)).length;
-  let html = `<section class="videos"><h3>${ic("clapperboard",22)} Vídeos do Banco Central</h3>
-    <p class="videos-note">Vídeos curtos oficiais do canal do Banco Central no YouTube (série Pílulas É DA SUA CONTA), por assunto desta fase. Precisam de internet para tocar.${doneCount?` Você já assistiu ${doneCount} de ${m.videos.length}.`:""}</p>
-    <div class="video-list">`;
-  m.videos.forEach(v=>{
-    const seen = watched.includes(v.id);
-    html += `<div class="video-item" data-video-item="${v.id}">
+function videoCardHTML(v, seen){
+  return `<div class="video-item" data-video-item="${v.id}">
       <button class="video-card" data-video="${v.id}" data-title="${esc(v.t)}" aria-label="Assistir: ${esc(v.t)}">
         <span class="video-thumb"><img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy">
         <span class="video-play">${ic("play",26)}</span>
         ${seen?`<span class="video-seen">${ic("check",16)} Assistido</span>`:""}</span>
         <span class="video-title">${esc(v.t)}</span>
       </button></div>`;
-  });
-  html += `</div></section>`;
+}
+function videosSection(m){
+  if(!m.videos || !m.videos.length) return "";
+  const watched = state.watchedVideos || [];
+  const pending = m.videos.filter(v=>!watched.includes(v.id));
+  const seen = m.videos.filter(v=>watched.includes(v.id));
+  let html = `<section class="videos"><h3>${ic("clapperboard",22)} Vídeos do Banco Central</h3>
+    <p class="videos-note">Vídeos curtos oficiais do canal do Banco Central no YouTube (série Pílulas É DA SUA CONTA), por assunto desta fase. Precisam de internet para tocar.${seen.length?` Você já assistiu ${seen.length} de ${m.videos.length}.`:""}</p>`;
+  if(pending.length){
+    html += `<div class="video-list">` + pending.map(v=>videoCardHTML(v,false)).join("") + `</div>`;
+  } else {
+    html += `<p class="videos-done">${ic("trophy",20)} Parabéns! Você assistiu todos os vídeos desta fase.</p>`;
+  }
+  if(seen.length){
+    html += `<button class="watched-toggle" data-watched-toggle aria-expanded="false">
+        <span>${ic("check",18)} Assistidos (${seen.length})</span>
+        <span class="watched-chevron">${ic("chevron-down",20)}</span>
+      </button>
+      <div class="watched-group"><div class="video-list">` +
+      seen.map(v=>videoCardHTML(v,true)).join("") + `</div></div>`;
+  }
+  html += `</section>`;
   return html;
 }
+// Um vídeo por vez: guarda o player aberto para fechar ao abrir outro.
+let activeVideo = null;
+function closeActiveVideo(exceptItem){
+  if(!activeVideo) return;
+  if(exceptItem && activeVideo.item === exceptItem) return;
+  const current = activeVideo;
+  activeVideo = null;
+  if(current.item.isConnected) current.close();
+}
 function wireVideos(root){
+  (root||app).querySelectorAll("[data-watched-toggle]").forEach(btn=>{
+    if(btn.dataset.wired) return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", ()=>{
+      const group = btn.nextElementSibling;
+      const open = group.classList.toggle("open");
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.querySelector(".watched-chevron").innerHTML = ic(open ? "chevron-up" : "chevron-down", 20);
+    });
+  });
   (root||app).querySelectorAll("[data-video]").forEach(btn=>btn.addEventListener("click", ()=>{
     const id = btn.dataset.video, title = btn.dataset.title;
     const item = btn.closest("[data-video-item]");
     if(!item) return;
+    closeActiveVideo(item);
     const pod = document.getElementById("pod");
     if(pod && !pod.paused){ pod.pause(); const pb=document.getElementById("playBtn"); if(pb) pb.innerHTML=ic("play",30); }
     // Player limpo a pedido do Antônio: só o vídeo e play/pause ao tocar.
@@ -285,20 +319,22 @@ function wireVideos(root){
       if(e.source !== iframe.contentWindow) return;
       let data; try{ data = typeof e.data==="string" ? JSON.parse(e.data) : e.data; }catch(err){ return; }
       const st = data && data.info && typeof data.info.playerState==="number" ? data.info.playerState : null;
-      if(st===0){
-        window.removeEventListener("message", onMsg);
-        document.removeEventListener("fullscreenchange", onFsChange);
-        document.removeEventListener("webkitfullscreenchange", onFsChange);
-        if(document.fullscreenElement === embed && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
-        item.innerHTML = `<button class="video-card" data-video="${id}" data-title="${esc(title)}" aria-label="Assistir de novo: ${esc(title)}">
-          <span class="video-thumb"><img src="https://img.youtube.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy">
-          <span class="video-play">${ic("play",26)}</span>
-          <span class="video-seen">${ic("check",16)} Assistido</span></span>
-          <span class="video-title">${esc(title)}</span></button>`;
-        wireVideos(item);
-      } else if(st===1){ playing=true; setPausedUI(false); toggle.setAttribute("aria-label","Pausar vídeo"); }
+      if(st===0){ closeThis(); } else if(st===1){ playing=true; setPausedUI(false); toggle.setAttribute("aria-label","Pausar vídeo"); }
       else if(st===2){ playing=false; setPausedUI(true); icon.classList.remove("show"); toggle.setAttribute("aria-label","Continuar vídeo"); }
     };
+    // Fecha este player e volta pra miniatura (selo Assistido mantido).
+    const closeThis = ()=>{
+      window.removeEventListener("message", onMsg);
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      clearTimeout(flashTimer);
+      if((document.fullscreenElement === embed || document.webkitFullscreenElement === embed) && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+      if(activeVideo && activeVideo.item === item) activeVideo = null;
+      item.innerHTML = videoCardHTML({id:id, t:title}, (state.watchedVideos||[]).includes(id))
+        .replace(/^<div class="video-item"[^>]*>/, "").replace(/<\/div>$/, "");
+      wireVideos(item);
+    };
+    activeVideo = {item:item, close:closeThis};
     window.addEventListener("message", onMsg);
     iframe.addEventListener("load", ()=>{
       try{ iframe.contentWindow.postMessage(JSON.stringify({event:"listening",id:id,channel:"widget"}), "https://www.youtube-nocookie.com"); }catch(e){}
