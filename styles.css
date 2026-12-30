@@ -193,3 +193,14 @@ button:active:not(:disabled){transform:scale(.97)}
 .watched-group>.video-list{overflow:hidden;min-height:0}
 .watched-group.open>.video-list{padding-top:12px}
 @media (prefers-reduced-motion: reduce){.watched-group{transition:none}}
+
+/* Configurações (engrenagem no topo + overlay) */
+.settings-btn{position:relative;flex:0 0 auto;width:48px;height:48px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.settings-btn:active{transform:scale(.94)}
+.sync-error-dot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg)}
+.sync-error-dot[hidden]{display:none}
+body.settings-open{overflow:hidden}
+.settings-overlay{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.72);overflow-y:auto;animation:screenIn .22s ease both}
+.settings-sheet{max-width:760px;margin:0 auto;min-height:100%;background:var(--bg);padding:16px calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));padding-top:calc(16px + env(safe-area-inset-top));animation:screenIn .25s ease both}
+.settings-summary{display:flex;align-items:center;gap:8px;color:#4ade80;font-weight:700;margin-bottom:14px}
+@media (prefers-reduced-motion: reduce){.settings-overlay,.settings-sheet{animation:none}}
