@@ -207,3 +207,23 @@ body.settings-open{overflow:hidden}
 
 body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code{transition:background-color .25s ease,color .25s ease,border-color .25s ease,transform .15s ease}
 @media (prefers-reduced-motion: reduce){body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code{transition:none}}
+
+/* Simulado por matéria */
+.subject-heading{margin-top:22px}
+.subject-note{color:var(--muted);line-height:1.5;margin-bottom:14px}
+.module-num.subject-icon{color:var(--orange);border-color:var(--orange)}
+.option.selected{box-shadow:0 0 0 1px var(--orange) inset;background:rgba(255,106,0,.08)}
+.option.selected .letter{border-color:var(--orange);color:var(--orange)}
+.timer.low{color:var(--red)}
+.review{margin-top:18px;text-align:left}
+.review h3{display:flex;align-items:center;gap:8px;font-size:18px;margin-bottom:12px}
+.review h3 .lic{color:var(--orange)}
+.review-item{background:var(--card2);border:1px solid var(--border);border-left:4px solid var(--red);border-radius:16px;padding:14px 16px;margin-bottom:12px;line-height:1.55}
+.review-item.ok{border-left-color:var(--green)}
+.review-q{margin-bottom:8px}
+.review-line{display:flex;align-items:flex-start;gap:7px;color:var(--muted);margin-top:4px}
+.review-line .lic{margin-top:2px}
+.review-item.ok .review-line .lic{color:var(--green)}
+.review-item.bad .review-line .lic{color:var(--red)}
+.review-line strong{color:var(--text)}
+.review-why{margin-top:8px;color:var(--lesson-text)}

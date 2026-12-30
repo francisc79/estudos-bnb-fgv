@@ -3,16 +3,17 @@ const KEY = "estudos-bnb-fgv-v1";
 const LETTERS = ["A","B","C","D","E"];
 let state = load();
 let view = {name:"home"};
-let quiz = null; // {kind:'module'|'errors'|'simulado', moduleId, items:[{mid,qi}], idx, answers:[], startedAt, timerId}
+let quiz = null; // {kind:'module'|'errors'|'simulado'|'subject', moduleId, subjectId, items:[{mid,qi,perm?}], idx, answers:[], startedAt, timerId, limitMs}
 
 function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
     s.session = s.session || null; s.audio = s.audio || {}; s.watchedVideos = s.watchedVideos || [];
+    s.subjectSims = s.subjectSims || {};
     s.updatedAt = s.updatedAt || 0;
     delete s.theme; delete s.themeAt; // modo claro removido: ignora tema salvo antigo
     return s;
   }}catch(e){}
-  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0};
+  return {modules:{}, errors:[], simulado:null, subjectSims:{}, days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0};
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
@@ -29,8 +30,9 @@ function snapshotSession(){
     view: view,
     scrollY: Math.round(window.scrollY||0),
     lesson: prev.lesson ?? null,
-    quiz: quiz ? {kind:quiz.kind, moduleId:quiz.moduleId||null, items:quiz.items,
-      idx:quiz.idx, answers:quiz.answers, elapsedMs:Math.round(quizElapsedMs())} : null,
+    quiz: quiz ? {kind:quiz.kind, moduleId:quiz.moduleId||null, subjectId:quiz.subjectId||null,
+      items:quiz.items, idx:quiz.idx, answers:quiz.answers,
+      elapsedMs:Math.round(quizElapsedMs()), limitMs:quiz.limitMs||null} : null,
     result: prev.result || null,
     savedAt: Date.now()
   };
@@ -101,6 +103,10 @@ const ICONS = {
   "maximize": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
   "minimize": '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   "settings": '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  "landmark": '<line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
+  "languages": '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+  "calculator": '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
+  "cpu": '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
   "clapperboard": '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'
 };
 function ic(name, size){
@@ -108,6 +114,24 @@ function ic(name, size){
   return `<svg class="lic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||""}</svg>`;
 }
 const app = document.getElementById("app");
+
+// Simulado por matéria: treino rápido com o banco existente das fases,
+// questões e alternativas embaralhadas, cronômetro regressivo e gabarito
+// comentado só ao final (ritmo de prova: 10 questões em 25 minutos).
+const SUBJECT_SIMS = [
+  {id:"bancarios", name:"Conhecimentos Bancários", modules:["m1","m2","m3","m4"], icon:"landmark", detail:"Fases 1 a 4"},
+  {id:"portugues", name:"Língua Portuguesa", modules:["m5"], icon:"languages", detail:"Fase 5"},
+  {id:"matematica", name:"Matemática e Lógica", modules:["m6"], icon:"calculator", detail:"Fase 6"},
+  {id:"ti", name:"TI e Competências Digitais", modules:["m7"], icon:"cpu", detail:"Fase 7"}
+];
+const SUBJECT_QUESTIONS = 10;
+const SUBJECT_LIMIT_MS = 25*60*1000;
+function subjectSim(id){ return SUBJECT_SIMS.find(x=>x.id===id) || null; }
+function shuffled(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
 
 function setNav(name){
   document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active", b.dataset.nav===name));
@@ -384,11 +408,13 @@ function wirePlayer(moduleId){
   }));
 }
 
-function startQuiz(kind, moduleId){
+function startQuiz(kind, moduleId, subjectId){
   const saved = state.session && state.session.quiz;
-  if(saved && saved.kind===kind && (saved.moduleId||null)===(moduleId||null) && saved.answers.length < saved.items.length){
-    quiz = {kind:saved.kind, moduleId:saved.moduleId, items:saved.items, idx:saved.idx,
-      answers:saved.answers, baseElapsed:saved.elapsedMs||0, startedAt:Date.now(), timerId:null};
+  if(saved && saved.kind===kind && (saved.moduleId||null)===(moduleId||null) &&
+     (saved.subjectId||null)===(subjectId||null) && saved.answers.length < saved.items.length){
+    quiz = {kind:saved.kind, moduleId:saved.moduleId, subjectId:saved.subjectId||null, items:saved.items, idx:saved.idx,
+      answers:saved.answers, baseElapsed:saved.elapsedMs||0, startedAt:Date.now(), timerId:null,
+      limitMs:saved.limitMs||null};
     view = {name:"quiz"}; renderQuestion(); startSimTimer(); snapshotSession(); return;
   }
   let items = [];
@@ -400,23 +426,48 @@ function startQuiz(kind, moduleId){
   } else if(kind==="simulado"){
     const pool = [];
     MODULES.forEach(m=>m.questions.forEach((_,qi)=>pool.push({mid:m.id, qi})));
-    // 20 questões misturadas: embaralha com semente do dia para variar
-    for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
-    items = pool.slice(0,20);
+    items = shuffled(pool).slice(0,20);
+  } else if(kind==="subject"){
+    const subj = subjectSim(subjectId);
+    const pool = [];
+    subj.modules.forEach(mid=>{
+      const m = MODULES.find(x=>x.id===mid);
+      m.questions.forEach((_,qi)=>pool.push({mid, qi}));
+    });
+    // Alternativas embaralhadas: os comentários não citam letra, então o
+    // gabarito comentado continua certo (perm guarda a ordem exibida).
+    items = shuffled(pool).slice(0,SUBJECT_QUESTIONS)
+      .map(it=>({mid:it.mid, qi:it.qi, perm:shuffled([0,1,2,3,4])}));
   }
-  quiz = {kind, moduleId, items, idx:0, answers:[], baseElapsed:0, startedAt:Date.now(), timerId:null};
+  quiz = {kind, moduleId, subjectId:subjectId||null, items, idx:0, answers:[], baseElapsed:0,
+    startedAt:Date.now(), timerId:null, limitMs:kind==="subject"?SUBJECT_LIMIT_MS:null};
   view = {name:"quiz"};
   if(state.session) state.session.result = null;
   renderQuestion();
   startSimTimer();
   snapshotSession();
 }
+function timerText(){
+  if(quiz && quiz.kind==="subject" && quiz.limitMs)
+    return fmtTime(Math.max(0, quiz.limitMs-quizElapsedMs())/1000);
+  return fmtTime(quizElapsedMs()/1000);
+}
 function startSimTimer(){
-  if(!quiz || quiz.kind!=="simulado") return;
+  if(!quiz || (quiz.kind!=="simulado" && quiz.kind!=="subject")) return;
   stopTimer();
+  // stopTimer pausa o relógio; retoma a contagem a partir daqui.
+  quiz.startedAt = Date.now();
   quiz.timerId = setInterval(()=>{
     const el = document.getElementById("timer");
-    if(el) el.textContent = fmtTime(quizElapsedMs()/1000);
+    if(el){
+      el.textContent = timerText();
+      if(quiz.kind==="subject" && quiz.limitMs)
+        el.classList.toggle("low", quiz.limitMs-quizElapsedMs() < 60000);
+    }
+    if(quiz.kind==="subject" && quiz.limitMs && quizElapsedMs() >= quiz.limitMs){
+      finishQuiz(true);
+      return;
+    }
     snapshotSession();
   }, 1000);
 }
@@ -429,28 +480,64 @@ function renderQuestion(){
   const item = quiz.items[quiz.idx];
   const m = MODULES.find(x=>x.id===item.mid);
   const [q, options, correct, why] = m.questions[item.qi];
-  const title = quiz.kind==="simulado" ? "Simulado final" : quiz.kind==="errors" ? "Caderno de erros" : `Fase ${m.num} — ${m.title}`;
+  // Alternativas na ordem embaralhada (simulado por matéria); sem perm, ordem original.
+  const perm = item.perm || options.map((_,i)=>i);
+  const shownOptions = perm.map(i=>options[i]);
+  const shownCorrect = perm.indexOf(correct);
+  const subj = quiz.kind==="subject" ? subjectSim(quiz.subjectId) : null;
+  const title = quiz.kind==="simulado" ? "Simulado final" :
+    quiz.kind==="subject" ? `Simulado · ${subj.name}` :
+    quiz.kind==="errors" ? "Caderno de erros" : `Fase ${m.num} — ${m.title}`;
+  const timed = quiz.kind==="simulado" || quiz.kind==="subject";
   app.innerHTML = `<button class="back" id="quitBtn">${ic("arrow-left",20)} Sair</button>
     <div class="question-card">
-      <div class="q-meta">${esc(title)} · Questão ${quiz.idx+1} de ${quiz.items.length} · estilo FGV ${quiz.kind==="simulado"?`· <span class="timer-wrap">${ic("timer",20)}<span class="timer" id="timer">${fmtTime(quizElapsedMs()/1000)}</span></span>`:""}</div>
+      <div class="q-meta">${esc(title)} · Questão ${quiz.idx+1} de ${quiz.items.length} · estilo FGV ${timed?`· <span class="timer-wrap">${ic("timer",20)}<span class="timer" id="timer">${timerText()}</span></span>`:""}</div>
       <div class="progress" style="margin-bottom:16px"><div style="width:${quiz.idx/quiz.items.length*100}%"></div></div>
       <p class="q-text">${esc(q)}</p>
-      <div id="options">${options.map((o,i)=>`<button class="option" data-i="${i}"><span class="letter">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      <div id="options">${shownOptions.map((o,i)=>`<button class="option" data-i="${i}"><span class="letter">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <div id="feedback"></div>
     </div>`;
   document.getElementById("quitBtn").addEventListener("click", ()=>{ stopTimer(); snapshotSession(); renderHome(); });
   const prevAnswer = quiz.answers.find(a=>a.mid===item.mid && a.qi===item.qi);
+  if(quiz.kind==="subject"){
+    // Ritmo de prova: marca a alternativa, sem revelar gabarito; pode trocar
+    // antes de avançar. O gabarito comentado vem só no resultado.
+    const last = quiz.idx === quiz.items.length-1;
+    const paint = ()=>{
+      const ans = quiz.answers.find(a=>a.mid===item.mid && a.qi===item.qi);
+      app.querySelectorAll(".option").forEach((b,i)=>b.classList.toggle("selected", !!ans && ans.chosen===i));
+      document.getElementById("feedback").innerHTML = ans
+        ? `<button class="cta" id="nextBtn">${last?"Ver resultado e gabarito":"Próxima questão"}</button>` : "";
+      const nb = document.getElementById("nextBtn");
+      if(nb) nb.addEventListener("click", ()=>{
+        if(last) finishQuiz();
+        else { quiz.idx++; snapshotSession(); renderQuestion(); }
+      });
+    };
+    app.querySelectorAll(".option").forEach(btn=>btn.addEventListener("click", ()=>{
+      const chosen = +btn.dataset.i;
+      const ok = chosen===shownCorrect;
+      const existing = quiz.answers.find(a=>a.mid===item.mid && a.qi===item.qi);
+      if(existing){ existing.chosen = chosen; existing.ok = ok; }
+      else quiz.answers.push({mid:item.mid, qi:item.qi, chosen, ok});
+      snapshotSession();
+      paint();
+    }));
+    paint();
+    window.scrollTo(0,0);
+    return;
+  }
   if(prevAnswer){
-    showFeedback(prevAnswer.chosen, correct, why);
+    showFeedback(prevAnswer.chosen, shownCorrect, why);
     window.scrollTo(0,0);
     return;
   }
   app.querySelectorAll(".option").forEach(btn=>btn.addEventListener("click", ()=>{
     const chosen = +btn.dataset.i;
-    const ok = chosen===correct;
+    const ok = chosen===shownCorrect;
     quiz.answers.push({mid:item.mid, qi:item.qi, chosen, ok});
     snapshotSession();
-    showFeedback(chosen, correct, why);
+    showFeedback(chosen, shownCorrect, why);
   }));
   window.scrollTo(0,0);
 }
@@ -471,15 +558,16 @@ function showFeedback(chosen, correct, why){
   });
 }
 
-function finishQuiz(){
+function finishQuiz(timedOut){
   stopTimer(); touchDay();
-  const total = quiz.answers.length;
+  const total = quiz.items.length;
   const hits = quiz.answers.filter(a=>a.ok).length;
-  const pct = Math.round(hits/total*100);
-  // caderno de erros: erradas entram, acertadas saem
-  quiz.answers.forEach(a=>{
-    const k = a.mid+":"+a.qi;
-    if(a.ok) state.errors = state.errors.filter(x=>x!==k);
+  const pct = total ? Math.round(hits/total*100) : 0;
+  // caderno de erros: erradas (e não respondidas no tempo) entram, acertadas saem
+  quiz.items.forEach(item=>{
+    const a = quiz.answers.find(x=>x.mid===item.mid && x.qi===item.qi);
+    const k = item.mid+":"+item.qi;
+    if(a && a.ok) state.errors = state.errors.filter(x=>x!==k);
     else if(!state.errors.includes(k)) state.errors.push(k);
   });
   let extra = "";
@@ -494,6 +582,36 @@ function finishQuiz(){
       : `<p>Você precisa de pelo menos 60% para desbloquear a próxima fase. Revise as lições, ouça o podcast e tente de novo — as erradas foram para o caderno de erros.</p>`;
   }
   let bySubject = "";
+  if(quiz.kind==="subject"){
+    const subj = subjectSim(quiz.subjectId);
+    const secs = Math.min(Math.round(quizElapsedMs()/1000),
+      quiz.limitMs ? Math.round(quiz.limitMs/1000) : Infinity);
+    state.subjectSims = state.subjectSims || {};
+    const prev = state.subjectSims[subj.id] || {bestPct:0, attempts:0};
+    const bestPct = Math.max(prev.bestPct||0, pct);
+    state.subjectSims[subj.id] = {
+      bestPct, attempts:(prev.attempts||0)+1,
+      lastPct:pct, hits, total, secs, at:new Date().toISOString()
+    };
+    extra = `<p class="result-note">${ic("clock",20)} Tempo: <strong>${fmtTime(secs)}</strong> de ${fmtTime(SUBJECT_LIMIT_MS/1000)}${timedOut?" · tempo esgotado":""}</p>
+      <p class="result-note">${ic("trophy",20)} Melhor resultado em ${esc(subj.name)}: <strong>${bestPct}%</strong></p>`;
+    // Gabarito comentado ao final, questão por questão.
+    bySubject = `<div class="review"><h3>${ic("list-checks",22)} Gabarito comentado</h3>` +
+      quiz.items.map((item,i)=>{
+        const m = MODULES.find(x=>x.id===item.mid);
+        const [q, options, correct, why] = m.questions[item.qi];
+        const perm = item.perm || options.map((_,j)=>j);
+        const shownCorrect = perm.indexOf(correct);
+        const a = quiz.answers.find(x=>x.mid===item.mid && x.qi===item.qi);
+        const ok = !!(a && a.ok);
+        const yours = a ? `${LETTERS[a.chosen]}) ${esc(options[perm[a.chosen]])}` : "não respondida";
+        return `<article class="review-item ${ok?"ok":"bad"}">
+          <p class="review-q"><strong>${i+1}.</strong> ${esc(q)}</p>
+          <p class="review-line">${ok?ic("circle-check",18):ic("circle-x",18)} Sua resposta: ${yours}</p>
+          <p class="review-line">Gabarito: <strong>${LETTERS[shownCorrect]}) ${esc(options[correct])}</strong></p>
+          <p class="review-why">${esc(why)}</p></article>`;
+      }).join("") + `</div>`;
+  }
   if(quiz.kind==="simulado"){
     const secs = Math.round(quizElapsedMs()/1000);
     state.simulado = {pct, hits, total, secs, at:new Date().toISOString()};
@@ -506,7 +624,8 @@ function finishQuiz(){
     bySubject = `<p class="result-note">${ic("clock",20)} Tempo: <strong>${fmtTime(secs)}</strong></p><table>` +
       Object.entries(agg).map(([s,v])=>`<tr><td>${esc(s)}</td><td>${v.h}/${v.t}</td></tr>`).join("") + `</table>`;
   }
-  const resultData = {pct, hits, total, extra, bySubject, errorsCount: state.errors.length};
+  const resultData = {pct, hits, total, extra, bySubject, errorsCount: state.errors.length,
+    kind: quiz.kind, subjectId: quiz.subjectId||null};
   quiz = null; view = {name:"result"};
   if(state.session){ state.session.quiz = null; state.session.result = resultData; }
   save();
@@ -519,9 +638,15 @@ function renderResult(r){
   app.innerHTML = `<section class="result"><h2 class="section">Resultado</h2>
     <div class="score-icon">${ic("target",40)}</div><div class="score">${pct}%</div><p>${hits} de ${total} questões certas</p>${extra}${bySubject}
     <button class="cta" id="homeBtn">${ic("route",24)} Voltar à trilha</button>
+    ${r.kind==="subject" && r.subjectId?`<button class="cta secondary" id="againSubjectBtn">${ic("timer",24)} Outro simulado desta matéria</button>
+    <button class="cta secondary" id="simHomeBtn">${ic("list-checks",24)} Simulados por matéria</button>`:""}
     ${r.errorsCount?`<button class="cta secondary" id="errBtn">${ic("book-x",24)} Refazer questões erradas (${r.errorsCount})</button>`:""}
     </section>`;
   document.getElementById("homeBtn").addEventListener("click", renderHome);
+  const again = document.getElementById("againSubjectBtn");
+  if(again) again.addEventListener("click", ()=>startQuiz("subject", null, r.subjectId));
+  const simHome = document.getElementById("simHomeBtn");
+  if(simHome) simHome.addEventListener("click", renderSimuladoHome);
   const eb = document.getElementById("errBtn");
   if(eb) eb.addEventListener("click", renderErrors);
   window.scrollTo(0,0);
@@ -545,21 +670,40 @@ function renderErrors(){
 
 function renderSimuladoHome(){
   view={name:"simulado"}; setNav("simulado");
+  const saved = state.session && state.session.quiz;
+  const inProgress = saved && saved.answers.length < saved.items.length ? saved : null;
+  let html = `<h2 class="section">${ic("timer",24)} Simulado</h2>`;
+  // Simulado completo: continua desbloqueando ao concluir as 7 fases.
   if(!allDone()){
     const doneCount = MODULES.filter(m=>modState(m.id).done).length;
-    app.innerHTML = `<h2 class="section">${ic("timer",24)} Simulado final</h2>
-      <div class="empty"><span class="empty-icon">${ic("lock",22)}</span> O simulado desbloqueia quando você concluir as 7 fases com pelo menos 60% em cada uma.<br><br>Progresso: <strong>${doneCount} de 7 fases</strong> concluídas.</div>
-      <button class="cta" id="homeBtn">${ic("route",24)} Continuar a trilha</button>`;
-    document.getElementById("homeBtn").addEventListener("click", renderHome);
-    window.scrollTo(0,0); snapshotSession();
-    return;
-  }
-  const last = state.simulado;
-  app.innerHTML = `<h2 class="section">${ic("timer",24)} Simulado final</h2>
-    <div class="empty">20 questões misturadas de todas as matérias, cronômetro rodando e resultado por matéria no final, com gabarito comentado em cada questão.
+    html += `<div class="empty"><span class="empty-icon">${ic("lock",22)}</span> <strong>Simulado completo</strong> — 20 questões misturadas de todas as matérias. Desbloqueia quando você concluir as 7 fases com pelo menos 60% em cada uma.<br><br>Progresso: <strong>${doneCount} de 7 fases</strong> concluídas.</div>`;
+  } else {
+    const last = state.simulado;
+    const cont = inProgress && inProgress.kind==="simulado";
+    html += `<div class="empty"><strong>Simulado completo</strong> — 20 questões misturadas de todas as matérias, cronômetro rodando e resultado por matéria no final, com gabarito comentado em cada questão.
     ${last?`<br><br>Último simulado: <strong>${last.pct}%</strong> (${last.hits}/${last.total}) em ${fmtTime(last.secs)}.`:""}</div>
-    <button class="cta" id="startSim">${ic("timer",24)} Começar simulado</button>`;
-  document.getElementById("startSim").addEventListener("click", ()=>startQuiz("simulado"));
+    <button class="cta" id="startSim">${ic("timer",24)} ${cont?`Continuar simulado completo (questão ${inProgress.idx+1} de ${inProgress.items.length})`:"Começar simulado completo"}</button>`;
+  }
+  // Simulado por matéria: treino rápido, disponível desde já.
+  html += `<h2 class="section subject-heading">${ic("list-checks",24)} Simulado por matéria</h2>
+    <p class="subject-note">${SUBJECT_QUESTIONS} questões inéditas estilo FGV em ${fmtTime(SUBJECT_LIMIT_MS/1000)}, ritmo de prova, com gabarito comentado só ao final. Um simulado por vez: se fechar no meio, continua de onde parou.</p>`;
+  SUBJECT_SIMS.forEach((subj,i)=>{
+    const best = (state.subjectSims||{})[subj.id];
+    const cont = inProgress && inProgress.kind==="subject" && inProgress.subjectId===subj.id;
+    const sub = cont
+      ? `Em andamento · questão ${inProgress.idx+1} de ${inProgress.items.length} · toque para continuar`
+      : `${subj.detail} · ${SUBJECT_QUESTIONS} questões · ${fmtTime(SUBJECT_LIMIT_MS/1000)}${best?` · melhor resultado ${best.bestPct}%`:" · ainda não fez"}`;
+    html += `<button class="module-card ${cont?"current":""}" style="--i:${i}" data-subject="${subj.id}">
+      <span class="module-num subject-icon">${ic(subj.icon,24)}</span>
+      <span class="module-info"><strong>${esc(subj.name)}</strong><span>${sub}</span>
+      ${cont?'<span class="badge">Continue aqui</span>':""}</span>
+      <span class="card-chevron">${ic("chevron-right",22)}</span></button>`;
+  });
+  app.innerHTML = html;
+  const startSim = document.getElementById("startSim");
+  if(startSim) startSim.addEventListener("click", ()=>startQuiz("simulado"));
+  app.querySelectorAll("[data-subject]").forEach(b=>
+    b.addEventListener("click", ()=>startQuiz("subject", null, b.dataset.subject)));
   window.scrollTo(0,0); snapshotSession();
 }
 
@@ -632,8 +776,19 @@ function mergeStates(local, remote){
     session: newer.session || local.session || remote.session || null,
     audio: {...(local.audio||{}), ...(remote.audio||{}), ...(newer.audio||{})},
     watchedVideos: [...new Set([...(local.watchedVideos||[]), ...(remote.watchedVideos||[])])],
+    subjectSims: {},
     updatedAt: Math.max(local.updatedAt||0, remote.updatedAt||0)
   };
+  // Melhor resultado por matéria nunca volta atrás; o último vale o mais recente.
+  const subjIds = new Set([...Object.keys(local.subjectSims||{}), ...Object.keys(remote.subjectSims||{})]);
+  subjIds.forEach(id=>{
+    const a = (local.subjectSims||{})[id], b = (remote.subjectSims||{})[id];
+    if(!a || !b){ merged.subjectSims[id] = a || b; return; }
+    const last = String(b.at||"") > String(a.at||"") ? b : a;
+    merged.subjectSims[id] = {...last,
+      bestPct: Math.max(a.bestPct||0, b.bestPct||0),
+      attempts: Math.max(a.attempts||0, b.attempts||0)};
+  });
   const ids = new Set([...Object.keys(local.modules||{}), ...Object.keys(remote.modules||{})]);
   ids.forEach(id=>{
     const a = (local.modules||{})[id] || {best:0, done:false, attempts:0};
@@ -882,10 +1037,13 @@ if(settingsBtn) settingsBtn.addEventListener("click", openSettings);
   const s = state.session;
   if(!s || !s.view){ renderHome(); return; }
   if(s.quiz && s.view.name==="quiz"){
-    quiz = {kind:s.quiz.kind, moduleId:s.quiz.moduleId, items:s.quiz.items, idx:s.quiz.idx,
-      answers:s.quiz.answers, baseElapsed:s.quiz.elapsedMs||0, startedAt:Date.now(), timerId:null};
+    quiz = {kind:s.quiz.kind, moduleId:s.quiz.moduleId, subjectId:s.quiz.subjectId||null,
+      items:s.quiz.items, idx:s.quiz.idx,
+      answers:s.quiz.answers, baseElapsed:s.quiz.elapsedMs||0, startedAt:Date.now(), timerId:null,
+      limitMs:s.quiz.limitMs||null};
     view = {name:"quiz"};
-    setNav(s.quiz.kind==="errors" ? "errors" : s.quiz.kind==="simulado" ? "simulado" : "home");
+    setNav(s.quiz.kind==="errors" ? "errors" :
+      (s.quiz.kind==="simulado" || s.quiz.kind==="subject") ? "simulado" : "home");
     renderQuestion(); startSimTimer();
     return;
   }
