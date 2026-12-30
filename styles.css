@@ -1,6 +1,5 @@
 *{box-sizing:border-box;margin:0;padding:0}
 :root{color-scheme:dark;--bg:#0A0A0A;--card:#1C1C1E;--card2:#232326;--orange:#FF6A00;--text:#fff;--muted:#A1A1AA;--green:#22C55E;--green-strong:#4ADE80;--red:#EF4444;--border:#2E2E33;--topbar-bg:rgba(10,10,10,.96);--bottombar-bg:#111113;--progress-track:#2A2A2E;--lesson-text:#E4E4E7;--disabled-bg:#3F3F46;--seen-bg:rgba(21,128,61,.94);--overlay-bg:rgba(0,0,0,.72);--card-shadow:none}
-html[data-theme="light"]{color-scheme:light;--bg:#FFF8F1;--card:#FFFFFF;--card2:#F7EFE7;--orange:#B94A00;--text:#1F1A17;--muted:#5C534C;--green:#15803D;--green-strong:#15803D;--red:#DC2626;--border:#E3D5C8;--topbar-bg:rgba(255,248,241,.96);--bottombar-bg:#FFFFFF;--progress-track:#EBDDCF;--lesson-text:#2B241F;--disabled-bg:#E5DDD5;--seen-bg:rgba(21,128,61,.94);--overlay-bg:rgba(40,25,15,.45);--card-shadow:0 2px 10px rgba(120,72,20,.07)}
 html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
 body{padding-bottom:86px}
 .topbar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:var(--topbar-bg);border-bottom:1px solid var(--border)}
@@ -206,22 +205,5 @@ body.settings-open{overflow:hidden}
 .settings-summary{display:flex;align-items:center;gap:8px;color:var(--green-strong);font-weight:700;margin-bottom:14px}
 @media (prefers-reduced-motion: reduce){.settings-overlay,.settings-sheet{animation:none}}
 
-/* Aparência: modo claro/escuro nas Configurações */
-.appearance-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:18px;margin-bottom:16px;animation:screenIn .28s ease both}
-.appearance-card h3{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:8px}
-.appearance-card h3 .lic{color:var(--orange)}
-.appearance-card p{color:var(--muted);line-height:1.55;font-size:15px}
-.theme-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.theme-option{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--card2);color:var(--text);border:2px solid var(--border);border-radius:16px;padding:16px 12px;font-size:17px;font-weight:800;cursor:pointer;min-height:60px}
-.theme-option .lic{color:var(--muted)}
-.theme-option.active{border-color:var(--orange);background:rgba(255,106,0,.13);color:var(--orange);box-shadow:0 0 0 1px var(--orange) inset}
-.theme-option.active .lic{color:var(--orange)}
-.theme-option:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
-html[data-theme="light"] .hero,html[data-theme="light"] .module-card,html[data-theme="light"] .lesson,html[data-theme="light"] .player,html[data-theme="light"] .videos,html[data-theme="light"] .sync-card,html[data-theme="light"] .appearance-card,html[data-theme="light"] .question-card,html[data-theme="light"] .result,html[data-theme="light"] .empty{box-shadow:var(--card-shadow)}
-html[data-theme="light"] .badge.done{background:rgba(21,128,61,.13)}
-html[data-theme="light"] .option.correct,html[data-theme="light"] .feedback.ok{background:rgba(21,128,61,.1)}
-html[data-theme="light"] .option.wrong,html[data-theme="light"] .feedback.bad{background:rgba(220,38,38,.08)}
-html[data-theme="light"] .notice{background:rgba(255,106,0,.12)}
-html[data-theme="light"] .macete{background:rgba(255,106,0,.1)}
-body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.appearance-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code,.theme-option{transition:background-color .25s ease,color .25s ease,border-color .25s ease,transform .15s ease}
-@media (prefers-reduced-motion: reduce){body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.appearance-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code,.theme-option{transition:none}}
+body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code{transition:background-color .25s ease,color .25s ease,border-color .25s ease,transform .15s ease}
+@media (prefers-reduced-motion: reduce){body,.topbar,.bottombar,.hero,.module-card,.lesson,.player,.videos,.sync-card,.question-card,.result,.empty,.option,.small-btn,.settings-sheet,.settings-btn,.video-card,.watched-toggle,.sync-input,.sync-code{transition:none}}
