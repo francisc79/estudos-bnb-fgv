@@ -190,7 +190,7 @@ function shuffled(arr){
 }
 
 // Banco de questões: as 10 originais de cada fase são as da trilha;
-// extraQuestions (fases 5, 6 e 7) só entram nos simulados, para refazer
+// extraQuestions (fases 1 a 3 e 5 a 7) só entram nos simulados, para refazer
 // várias vezes sem repetir sempre o mesmo conjunto. qi >= 10 aponta para
 // o banco extra, sem mudar desbloqueio, progresso nem estado salvo.
 function moduleQuestions(m, includeExtra){
@@ -239,7 +239,7 @@ function renderHome(){
     html += `<button class="module-card ${cls}" style="--i:${i}" data-module="${m.id}" ${unlocked?"":"disabled"}>
       <span class="module-num">${icon}</span>
       <span class="module-info"><strong>Fase ${m.num} — ${esc(m.title)}</strong><span>${sub}</span>
-      ${next && next.id===m.id ? '<span class="badge">Continue aqui</span>' : ""}${st.done?'<span class="badge done">Desbloqueou a próxima</span>':""}
+      ${m.num<=3 ? '<span class="badge priority">Prioridade</span>' : m.num===4 ? '<span class="badge essential">Essencial</span>' : ""}${next && next.id===m.id ? '<span class="badge">Continue aqui</span>' : ""}${st.done?'<span class="badge done">Desbloqueou a próxima</span>':""}
       </span>${unlocked ? '<span class="card-chevron">' + ic("chevron-right",22) + '</span>' : ""}</button>`;
   });
   html += `<button class="module-card ${allDone()?"current":"locked"}" style="--i:${MODULES.length}" id="simCard" ${allDone()?"":"disabled"}>
