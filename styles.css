@@ -19,7 +19,6 @@ main{max-width:760px;margin:0 auto;padding:16px}
 .progress-label{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin-bottom:6px}
 .progress{height:12px;background:var(--progress-track);border-radius:999px;overflow:hidden}
 .progress>div{height:100%;background:var(--orange);border-radius:999px;transition:width .3s}
-.notice{border:1px solid var(--orange);background:rgba(255,106,0,.1);border-radius:16px;padding:14px 16px;margin-bottom:16px;line-height:1.5}
 .module-card{display:flex;gap:14px;width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:16px;margin-bottom:12px;cursor:pointer;min-height:76px}
 .module-card.current{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange) inset}
 .module-card.locked{opacity:.45;cursor:not-allowed}
@@ -83,8 +82,6 @@ h2.section{font-size:21px;margin:8px 0 12px;line-height:1.25}
 .nav-btn span{margin-top:0}
 .days-line{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--text)}
 .days-line .lic{color:var(--orange)}
-.notice{display:flex;gap:12px;align-items:flex-start}
-.notice>.lic{color:var(--orange);margin-top:2px}
 .card-chevron{align-self:center;color:var(--muted);display:flex}
 .module-card.current .card-chevron{color:var(--orange)}
 .back{display:inline-flex;align-items:center;gap:8px}
@@ -120,7 +117,7 @@ main{padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px
 @keyframes popIn{0%{opacity:0;transform:scale(.96)}60%{transform:scale(1.02)}100%{opacity:1;transform:scale(1)}}
 @keyframes shakeX{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 @keyframes unlockGlow{0%,100%{box-shadow:0 0 0 1px var(--orange) inset}50%{box-shadow:0 0 0 1px var(--orange) inset,0 0 18px rgba(255,106,0,.45)}}
-.hero,.notice,.lesson,.player,.question-card,.result,.empty{animation:screenIn .28s ease both}
+.hero,.lesson,.player,.question-card,.result,.empty{animation:screenIn .28s ease both}
 .module-card{animation:cardIn .3s ease both;animation-delay:calc(var(--i,0)*55ms)}
 .module-card.current{animation:cardIn .3s ease both,unlockGlow 2.4s ease-in-out .4s 2;animation-delay:calc(var(--i,0)*55ms),.4s}
 .badge{animation:popIn .3s ease both}
@@ -254,6 +251,10 @@ body.history-open{overflow:hidden}
 .history-close{flex:0 0 auto;width:44px;height:44px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--orange);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .history-close:active{transform:scale(.94)}
 .history-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.history-edital{display:flex;align-items:flex-start;gap:10px;background:var(--card);border:1px solid var(--border);border-left:3px solid var(--orange);border-radius:14px;padding:11px 12px;margin:-6px 0 18px;color:var(--muted);font-size:13px;line-height:1.45}
+.history-edital>.lic{flex:0 0 auto;color:var(--orange);margin-top:1px}
+.history-edital p{margin:0}
+.history-edital strong{color:var(--text)}
 .history-stat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 8px;text-align:center}
 .history-stat .lic{color:var(--orange)}
 .history-stat strong{display:block;font-size:20px;margin:4px 0 2px}

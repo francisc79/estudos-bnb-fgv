@@ -227,8 +227,7 @@ function renderHome(){
     <p>7 fases só do essencial, questões inéditas no estilo FGV, podcast de professor em cada fase e simulado no final. A fase seguinte desbloqueia com 60% de acertos.</p>
     <div class="progress-wrap"><div class="progress-label"><span>${doneCount} de ${MODULES.length} fases concluídas</span><span>${pct}%</span></div>
     <div class="progress"><div style="width:${pct}%"></div></div></div>
-    <p class="days-line">${ic("flame",20)} ${state.days.length} dia(s) de estudo registrados</p></section>
-    <div class="notice">${ic("megaphone",22)}<div><strong>Edital ainda não saiu.</strong> Contrato com a FGV assinado em 23/12/2026 e prova prevista para o 1º semestre de 2027. Quem estuda agora chega na frente.</div></div>`;
+    <p class="days-line">${ic("flame",20)} ${state.days.length} dia(s) de estudo registrados</p></section>`;
   MODULES.forEach((m,i)=>{
     const st = modState(m.id), unlocked = isUnlocked(i);
     const cls = st.done ? "done" : (unlocked ? "current" : "locked");
@@ -1165,7 +1164,8 @@ function historyHtml(){
     <div class="history-stat">${ic("calendar-days",22)}<strong>${(state.days||[]).length}</strong><span>dia(s) de estudo</span></div>
     <div class="history-stat">${ic("flame",22)}<strong>${streak}</strong><span>dia(s) seguidos</span></div>
     <div class="history-stat">${ic("trophy",22)}<strong>${done.length}/${MODULES.length}</strong><span>fases concluídas</span></div>
-  </div>`;
+  </div>
+  <div class="history-edital">${ic("megaphone",18)}<p><strong>Edital ainda não saiu.</strong> Contrato com a FGV assinado em 23/12/2026; prova prevista para o 1º semestre de 2027. Vigilância diária ativa.</p></div>`;
   if(done.length){
     html += `<h3 class="history-heading">${ic("check",20)} Fases concluídas</h3>` +
       done.map(m=>`<div class="history-row">
