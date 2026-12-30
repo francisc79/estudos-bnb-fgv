@@ -5,6 +5,58 @@ let state = load();
 let view = {name:"home"};
 let quiz = null; // {kind:'module'|'errors'|'simulado'|'subject', moduleId, subjectId, items:[{mid,qi,perm?}], idx, answers:[], startedAt, timerId, limitMs}
 
+// Trava de rolagem dos overlays (histórico e Configurações).
+// Só overflow:hidden no body vaza no Chrome/Android: o fundo continua
+// rolando atrás da gaveta. A técnica confiável é fixar o body na posição
+// atual (top negativo) e restaurar a rolagem exata ao fechar. Donos em
+// conjunto permitem trocar histórico -> Configurações sem destravar no meio.
+const pageScrollLock = {owners:new Set(), x:0, y:0, htmlStyle:null, bodyStyle:null};
+function pageScrollLocked(){ return pageScrollLock.owners.size > 0; }
+function currentScrollY(){ return pageScrollLocked() ? pageScrollLock.y : (window.scrollY||0); }
+function lockPageScroll(owner){
+  if(pageScrollLock.owners.has(owner)) return;
+  if(!pageScrollLocked()){
+    const html = document.documentElement, body = document.body;
+    pageScrollLock.x = window.scrollX||0;
+    pageScrollLock.y = window.scrollY||0;
+    pageScrollLock.htmlStyle = {overflow:html.style.overflow, overscrollBehavior:html.style.overscrollBehavior};
+    pageScrollLock.bodyStyle = {position:body.style.position, top:body.style.top, left:body.style.left,
+      right:body.style.right, width:body.style.width, overflow:body.style.overflow,
+      overscrollBehavior:body.style.overscrollBehavior};
+    html.classList.add("overlay-open");
+    body.classList.add("overlay-open");
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.position = "fixed";
+    body.style.top = `-${pageScrollLock.y}px`;
+    body.style.left = `-${pageScrollLock.x}px`;
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+  }
+  pageScrollLock.owners.add(owner);
+}
+function unlockPageScroll(owner){
+  if(!pageScrollLock.owners.delete(owner) || pageScrollLocked()) return;
+  const html = document.documentElement, body = document.body;
+  const hs = pageScrollLock.htmlStyle || {}, bs = pageScrollLock.bodyStyle || {};
+  html.classList.remove("overlay-open");
+  body.classList.remove("overlay-open");
+  html.style.overflow = hs.overflow||"";
+  html.style.overscrollBehavior = hs.overscrollBehavior||"";
+  body.style.position = bs.position||"";
+  body.style.top = bs.top||"";
+  body.style.left = bs.left||"";
+  body.style.right = bs.right||"";
+  body.style.width = bs.width||"";
+  body.style.overflow = bs.overflow||"";
+  body.style.overscrollBehavior = bs.overscrollBehavior||"";
+  pageScrollLock.htmlStyle = null;
+  pageScrollLock.bodyStyle = null;
+  window.scrollTo(pageScrollLock.x, pageScrollLock.y);
+}
+
 function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
     s.session = s.session || null; s.audio = s.audio || {}; s.watchedVideos = s.watchedVideos || [];
@@ -28,7 +80,7 @@ function snapshotSession(){
   const prev = state.session || {};
   state.session = {
     view: view,
-    scrollY: Math.round(window.scrollY||0),
+    scrollY: Math.round(currentScrollY()),
     lesson: prev.lesson ?? null,
     quiz: quiz ? {kind:quiz.kind, moduleId:quiz.moduleId||null, subjectId:quiz.subjectId||null,
       items:quiz.items, idx:quiz.idx, answers:quiz.answers,
@@ -46,6 +98,7 @@ function snapshotSession(){
 }
 let scrollSaveAt = 0;
 window.addEventListener("scroll", ()=>{
+  if(pageScrollLocked()) return; // fundo travado: não salvar rolagem do overlay
   const now = Date.now();
   if(now-scrollSaveAt < 400) return;
   scrollSaveAt = now;
@@ -947,7 +1000,7 @@ async function pullSync(){
 function refreshAfterSync(){
   // Não interrompe questão em andamento nem a tela de resultado.
   if(view.name==="home") renderHome();
-  else if(view.name==="module") renderModule(view.id, window.scrollY||0);
+  else if(view.name==="module") renderModule(view.id, currentScrollY());
   else if(view.name==="errors") renderErrors();
   else if(view.name==="simulado") renderSimuladoHome();
 }
@@ -1145,7 +1198,8 @@ function historyHtml(){
   return html;
 }
 function openHistory(){
-  closeHistory(); closeSettings();
+  lockPageScroll("history");
+  closeHistory({keepScrollLock:true}); closeSettings();
   const overlay = document.createElement("div");
   overlay.className = "history-overlay";
   overlay.id = "historyOverlay";
@@ -1168,11 +1222,17 @@ function openHistory(){
   document.getElementById("historyClose").addEventListener("click", closeHistory);
   document.getElementById("settingsBtn").addEventListener("click", openSettings);
   overlay.addEventListener("click", (e)=>{ if(e.target === overlay) closeHistory(); });
+  // Arrastar fora da lista interna (fundo visível, cabeçalho, rodapé) não
+  // pode rolar a tela de trás; só .history-scroll rola.
+  overlay.addEventListener("touchmove", (e)=>{
+    if(!e.target.closest(".history-scroll")) e.preventDefault();
+  }, {passive:false});
 }
-function closeHistory(){
+function closeHistory(options){
   const overlay = document.getElementById("historyOverlay");
   if(overlay) overlay.remove();
   document.body.classList.remove("history-open");
+  if(!(options && options.keepScrollLock)) unlockPageScroll("history");
 }
 const historyBtn = document.getElementById("historyBtn");
 if(historyBtn) historyBtn.addEventListener("click", openHistory);
@@ -1181,7 +1241,8 @@ if(historyBtn) historyBtn.addEventListener("click", openHistory);
 // vídeo nem podcast em andamento). A sincronização mora aqui, fora da
 // home, para não tirar a concentração do estudo.
 function openSettings(){
-  closeSettings(); closeHistory();
+  lockPageScroll("settings");
+  closeSettings({keepScrollLock:true}); closeHistory();
   const code = syncCode();
   const overlay = document.createElement("div");
   overlay.className = "settings-overlay";
@@ -1201,10 +1262,11 @@ function openSettings(){
   overlay.addEventListener("click", (e)=>{ if(e.target === overlay) closeSettings(); });
   wireSync();
 }
-function closeSettings(){
+function closeSettings(options){
   const overlay = document.getElementById("settingsOverlay");
   if(overlay) overlay.remove();
   document.body.classList.remove("settings-open");
+  if(!(options && options.keepScrollLock)) unlockPageScroll("settings");
 }
 document.addEventListener("keydown", (e)=>{ if(e.key === "Escape"){ closeSettings(); closeHistory(); } });
 
