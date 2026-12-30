@@ -9,14 +9,37 @@ function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
     s.session = s.session || null; s.audio = s.audio || {}; s.watchedVideos = s.watchedVideos || [];
     s.updatedAt = s.updatedAt || 0;
+    s.theme = s.theme === "light" ? "light" : "dark"; s.themeAt = s.themeAt || 0;
     return s;
   }}catch(e){}
-  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0};
+  return {modules:{}, errors:[], simulado:null, days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0, theme:"dark", themeAt:0};
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
   scheduleSync();
 }
+// --- Aparência: modo escuro (padrão) ou claro, salvo e sincronizado ---
+function currentTheme(){ return state.theme === "light" ? "light" : "dark"; }
+function applyTheme(){
+  const t = currentTheme();
+  document.documentElement.dataset.theme = t;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute("content", t === "light" ? "#FFF8F1" : "#0A0A0A");
+  document.querySelectorAll(".theme-option").forEach(b=>{
+    const active = b.dataset.themeOption === t;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+function setTheme(t){
+  if(t !== "light" && t !== "dark") return;
+  state.theme = t;
+  state.themeAt = Date.now();
+  state.updatedAt = Date.now();
+  applyTheme();
+  save();
+}
+applyTheme();
 // --- Persistência exata da sessão (retomar de onde parou) ---
 function quizElapsedMs(){
   if(!quiz) return 0;
@@ -100,6 +123,8 @@ const ICONS = {
   "maximize": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
   "minimize": '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   "settings": '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  "moon": '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   "clapperboard": '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'
 };
 function ic(name, size){
@@ -623,6 +648,7 @@ async function syncRpc(name, body){
 function mergeStates(local, remote){
   if(!remote) return local;
   const newer = (remote.updatedAt||0) > (local.updatedAt||0) ? remote : local;
+  const themeSource = (remote.themeAt||0) > (local.themeAt||0) ? remote : local;
   const merged = {
     modules: {},
     errors: [...new Set([...(local.errors||[]), ...(remote.errors||[])])],
@@ -631,6 +657,8 @@ function mergeStates(local, remote){
     session: newer.session || local.session || remote.session || null,
     audio: {...(local.audio||{}), ...(remote.audio||{}), ...(newer.audio||{})},
     watchedVideos: [...new Set([...(local.watchedVideos||[]), ...(remote.watchedVideos||[])])],
+    theme: themeSource.theme === "light" ? "light" : "dark",
+    themeAt: Math.max(local.themeAt||0, remote.themeAt||0),
     updatedAt: Math.max(local.updatedAt||0, remote.updatedAt||0)
   };
   const ids = new Set([...Object.keys(local.modules||{}), ...Object.keys(remote.modules||{})]);
@@ -714,6 +742,7 @@ async function pullSync(){
       state = merged;
       try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
       applyingRemote = false;
+      applyTheme();
       refreshAfterSync();
     }
     setSyncStatus("idle");
@@ -842,6 +871,22 @@ function wireSync(){
   });
 }
 
+function appearanceSection(){
+  const t = currentTheme();
+  const option = (value, icon, label) =>
+    `<button class="theme-option${t===value ? " active" : ""}" data-theme-option="${value}" aria-pressed="${t===value ? "true" : "false"}">${ic(icon,24)}<span>${label}</span></button>`;
+  return `<section class="appearance-card"><h3>${ic("sun",22)} Aparência</h3>
+    <p>Escolha o visual do aplicativo. A troca vale na hora e fica salva nos seus aparelhos.</p>
+    <div class="theme-options" role="group" aria-label="Tema do aplicativo">
+      ${option("dark", "moon", "Escuro")}
+      ${option("light", "sun", "Claro")}
+    </div></section>`;
+}
+function wireAppearance(){
+  document.querySelectorAll(".theme-option").forEach(b=>
+    b.addEventListener("click", ()=>setTheme(b.dataset.themeOption)));
+}
+
 // Configurações em overlay sobre a tela atual (não interrompe questão,
 // vídeo nem podcast em andamento). A sincronização mora aqui, fora da
 // home, para não tirar a concentração do estudo.
@@ -858,12 +903,14 @@ function openSettings(){
     <button class="back" id="settingsBack">${ic("arrow-left",20)} Voltar</button>
     <h2 class="section">${ic("settings",24)} Configurações</h2>
     ${code ? `<p class="settings-summary">${ic("check",18)} Sincronização ativa neste aparelho.</p>` : ""}
+    ${appearanceSection()}
     ${syncSection()}
   </div>`;
   document.body.appendChild(overlay);
   document.body.classList.add("settings-open");
   document.getElementById("settingsBack").addEventListener("click", closeSettings);
   overlay.addEventListener("click", (e)=>{ if(e.target === overlay) closeSettings(); });
+  wireAppearance();
   wireSync();
 }
 function closeSettings(){
