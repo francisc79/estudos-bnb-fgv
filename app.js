@@ -868,13 +868,19 @@ function setSyncStatus(status){
   syncStatus = status;
   const el = document.getElementById("syncStatus");
   if(el) el.innerHTML = syncStatusHtml();
-  // Na home, nada aparece quando está tudo certo; só um pontinho discreto
-  // na engrenagem se a sincronização falhar.
-  const dot = document.getElementById("syncErrorDot");
-  if(dot) dot.hidden = status !== "error";
+  // Na home, nada aparece quando está tudo certo; se a sincronização
+  // falhar, pontinho discreto no botão da barra lateral (topo) e na
+  // engrenagem dentro dela.
+  ["syncErrorDot","syncErrorDotTop"].forEach(id=>{
+    const dot = document.getElementById(id);
+    if(dot) dot.hidden = status !== "error";
+  });
   const btn = document.getElementById("settingsBtn");
   if(btn) btn.setAttribute("aria-label",
     status === "error" ? "Configurações (erro de sincronização)" : "Configurações");
+  const hBtn = document.getElementById("historyBtn");
+  if(hBtn) hBtn.setAttribute("aria-label",
+    status === "error" ? "Histórico de estudos (erro de sincronização)" : "Histórico de estudos");
 }
 function syncStatusHtml(){
   if(!syncCode()) return "";
@@ -1135,7 +1141,7 @@ function historyHtml(){
   }
   html += `<p class="history-note">${syncCode()
     ? "Resultados salvos neste aparelho e sincronizados entre seus aparelhos pelo código."
-    : "Resultados salvos neste aparelho. Conecte a sincronização na engrenagem para ver também no outro aparelho."}</p>`;
+    : "Resultados salvos neste aparelho. Conecte a sincronização em Configurações, no rodapé desta barra, para ver também no outro aparelho."}</p>`;
   return html;
 }
 function openHistory(){
@@ -1151,11 +1157,16 @@ function openHistory(){
       <h2 class="section">${ic("history",24)} Histórico</h2>
       <button class="history-close" id="historyClose" aria-label="Fechar histórico">${ic("arrow-left",22)}</button>
     </div>
-    ${historyHtml()}
+    <div class="history-scroll">${historyHtml()}</div>
+    <div class="history-foot">
+      <button class="settings-circle" id="settingsBtn" aria-label="${syncStatus==="error" ? "Configurações (erro de sincronização)" : "Configurações"}">${ic("settings",24)}<span class="sync-error-dot" id="syncErrorDot"${syncStatus==="error" ? "" : " hidden"}></span></button>
+      <span class="history-foot-label">Configurações</span>
+    </div>
   </aside>`;
   document.body.appendChild(overlay);
   document.body.classList.add("history-open");
   document.getElementById("historyClose").addEventListener("click", closeHistory);
+  document.getElementById("settingsBtn").addEventListener("click", openSettings);
   overlay.addEventListener("click", (e)=>{ if(e.target === overlay) closeHistory(); });
 }
 function closeHistory(){
@@ -1196,8 +1207,6 @@ function closeSettings(){
   document.body.classList.remove("settings-open");
 }
 document.addEventListener("keydown", (e)=>{ if(e.key === "Escape"){ closeSettings(); closeHistory(); } });
-const settingsBtn = document.getElementById("settingsBtn");
-if(settingsBtn) settingsBtn.addEventListener("click", openSettings);
 
 
 // Restaura exatamente onde parou (tela, questão, simulado, áudio)
