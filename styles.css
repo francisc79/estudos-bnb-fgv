@@ -34,9 +34,21 @@ main{max-width:760px;margin:0 auto;padding:16px}
 .badge.essential{background:rgba(255,255,255,.08);color:var(--muted,#b8b8b8);margin-right:6px}
 h2.section{font-size:21px;margin:8px 0 12px;line-height:1.25}
 .back{background:none;border:0;color:var(--orange);font-size:16px;font-weight:700;padding:10px 0;cursor:pointer;min-height:48px}
-.lesson{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:18px;margin-bottom:12px;line-height:1.6}
-.lesson h3{font-size:18px;margin-bottom:8px}
+.lesson{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:8px 18px;margin-bottom:12px;line-height:1.6}
+.lesson h3{font-size:18px;margin:0}
+.lesson-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:10px 0;background:none;border:0;color:var(--text);font:inherit;font-weight:700;line-height:1.35;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lesson-toggle:focus-visible{outline:2px solid var(--orange);outline-offset:3px;border-radius:10px}
+.lesson-title{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.lesson-title .lic{color:var(--orange);margin-top:2px}
+.lesson-chevron{display:inline-flex;flex:0 0 auto;color:var(--muted);transition:transform .28s ease,color .2s ease}
+.lesson.open .lesson-chevron{transform:rotate(180deg);color:var(--orange)}
+.lesson-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s ease,opacity .24s ease}
+.lesson.open .lesson-body{grid-template-rows:1fr;opacity:1}
+.lesson-body-inner{overflow:hidden;min-height:0}
+.lesson-body-inner>p:first-child{margin-top:4px}
+.lesson-body-inner>.exemplo{margin-bottom:10px}
 .lesson p{color:var(--lesson-text);margin-bottom:10px}
+@media (prefers-reduced-motion: reduce){.lesson-body,.lesson-chevron{transition:none}}
 .macete{border-left:4px solid var(--orange);background:rgba(255,106,0,.08);padding:10px 12px;border-radius:0 12px 12px 0;margin-bottom:10px}
 .exemplo{color:var(--muted)}
 .player{background:var(--card);border:1px solid var(--orange);border-radius:20px;padding:18px;margin-bottom:16px}
@@ -87,9 +99,8 @@ h2.section{font-size:21px;margin:8px 0 12px;line-height:1.25}
 .card-chevron{align-self:center;color:var(--muted);display:flex}
 .module-card.current .card-chevron{color:var(--orange)}
 .back{display:inline-flex;align-items:center;gap:8px}
-.player h3,.lesson h3,h2.section{display:flex;align-items:center;gap:10px}
+.player h3,h2.section{display:flex;align-items:center;gap:10px}
 .player h3 .lic{color:var(--orange)}
-.lesson h3 .lic{color:var(--orange)}
 h2.section .lic{color:var(--orange)}
 .macete{display:flex;gap:10px;align-items:flex-start}
 .macete .lic{color:var(--orange);margin-top:2px}

@@ -61,11 +61,12 @@ function load(){
   try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.modules){
     s.session = s.session || null; s.audio = s.audio || {}; s.watchedVideos = s.watchedVideos || [];
     s.subjectSims = s.subjectSims || {}; s.simHistory = Array.isArray(s.simHistory) ? s.simHistory : [];
+    s.lessonOpen = normalizeLessonOpen(s.lessonOpen);
     s.updatedAt = s.updatedAt || 0;
     delete s.theme; delete s.themeAt; // modo claro removido: ignora tema salvo antigo
     return s;
   }}catch(e){}
-  return {modules:{}, errors:[], simulado:null, subjectSims:{}, simHistory:[], days:[], session:null, audio:{}, watchedVideos:[], updatedAt:0};
+  return {modules:{}, errors:[], simulado:null, subjectSims:{}, simHistory:[], days:[], session:null, audio:{}, watchedVideos:[], lessonOpen:{}, updatedAt:0};
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
@@ -121,6 +122,41 @@ function touchDay(){
 function modState(id){ return state.modules[id] || {best:0, done:false, attempts:0}; }
 function isUnlocked(i){ return i===0 || modState(MODULES[i-1].id).done; }
 function allDone(){ return MODULES.every(m=>modState(m.id).done); }
+// Lições recolhíveis: estado por fase (array de booleanos). Estado antigo,
+// sem o campo, abre só a primeira lição; depois vale o que ele deixar
+// aberto/fechado, inclusive nenhuma aberta.
+function normalizeLessonOpen(value){
+  const out = {};
+  if(!value || typeof value !== "object" || Array.isArray(value)) return out;
+  MODULES.forEach(m=>{
+    if(Array.isArray(value[m.id]))
+      out[m.id] = m.lessons.map((_,i)=>value[m.id][i] === true);
+  });
+  return out;
+}
+function lessonOpenState(m){
+  state.lessonOpen = normalizeLessonOpen(state.lessonOpen);
+  if(!Object.prototype.hasOwnProperty.call(state.lessonOpen, m.id))
+    state.lessonOpen[m.id] = m.lessons.map((_,i)=>i===0);
+  return state.lessonOpen[m.id];
+}
+function wireLessons(m){
+  app.querySelectorAll("[data-lesson-toggle]").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const i = Number(btn.dataset.lessonToggle);
+      const card = btn.closest(".lesson");
+      const body = document.getElementById(`lesson-body-${i}`);
+      if(!card || !body || !m.lessons[i]) return;
+      const openState = lessonOpenState(m);
+      openState[i] = !openState[i];
+      card.classList.toggle("open", openState[i]);
+      btn.setAttribute("aria-expanded", openState[i] ? "true" : "false");
+      body.setAttribute("aria-hidden", openState[i] ? "false" : "true");
+      if("inert" in body) body.inert = !openState[i];
+      snapshotSession();
+    });
+  });
+}
 function esc(s){ return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 /* Ícones Lucide (lucide.dev) — open source, licença ISC. SVG embutido para funcionar offline. */
 const ICONS = {
@@ -274,10 +310,19 @@ function renderModule(id, restoreScroll){
       <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
       <div class="speeds"><span class="speed-label">${ic("gauge",20)} Velocidade</span>${[0.75,1,1.25,1.5,2].map(v=>`<button class="small-btn speed ${v===1?"active":""}" data-speed="${v}">${String(v).replace(".",",")}x</button>`).join("")}</div>
     </div>`;
+  const openLessons = lessonOpenState(m);
   m.lessons.forEach((l,i)=>{
-    html += `<article class="lesson" id="lesson-${i}"><h3>${ic("book-open",22)} Lição ${i+1} — ${esc(l.t)}</h3><p>${esc(l.r)}</p>
-      <div class="macete">${ic("lightbulb",20)}<div><strong>Macete:</strong> ${esc(l.m)}</div></div>
-      <p class="exemplo"><strong>Exemplo:</strong> ${esc(l.e)}</p></article>`;
+    const open = !!openLessons[i];
+    html += `<article class="lesson${open?" open":""}" id="lesson-${i}">
+      <h3><button class="lesson-toggle" type="button" data-lesson-toggle="${i}" aria-expanded="${open}" aria-controls="lesson-body-${i}">
+        <span class="lesson-title">${ic("book-open",22)}<span>Lição ${i+1} — ${esc(l.t)}</span></span>
+        <span class="lesson-chevron" aria-hidden="true">${ic("chevron-down",22)}</span>
+      </button></h3>
+      <div class="lesson-body" id="lesson-body-${i}" aria-hidden="${!open}"${open?"":" inert"}>
+        <div class="lesson-body-inner"><p>${esc(l.r)}</p>
+        <div class="macete">${ic("lightbulb",20)}<div><strong>Macete:</strong> ${esc(l.m)}</div></div>
+        <p class="exemplo"><strong>Exemplo:</strong> ${esc(l.e)}</p></div>
+      </div></article>`;
   });
   html += videosSection(m);
   html += `<button class="cta" id="startQuiz">${ic("list-checks",24)} ${st.done?"Refazer as 10 questões":"Responder as 10 questões da fase"}</button>
@@ -285,6 +330,7 @@ function renderModule(id, restoreScroll){
   app.innerHTML = html;
   document.getElementById("backBtn").addEventListener("click", renderHome);
   document.getElementById("startQuiz").addEventListener("click", ()=>startQuiz("module", id));
+  wireLessons(m);
   wirePlayer(id);
   wireVideos();
   if(restoreScroll){ requestAnimationFrame(()=>window.scrollTo(0, restoreScroll)); }
@@ -879,6 +925,10 @@ function mergeStates(local, remote){
     session: newer.session || local.session || remote.session || null,
     audio: {...(local.audio||{}), ...(remote.audio||{}), ...(newer.audio||{})},
     watchedVideos: [...new Set([...(local.watchedVideos||[]), ...(remote.watchedVideos||[])])],
+    lessonOpen: normalizeLessonOpen({
+      ...normalizeLessonOpen((newer === remote ? local : remote).lessonOpen),
+      ...normalizeLessonOpen(newer.lessonOpen)
+    }),
     subjectSims: {},
     simHistory: mergeSimHistory(local.simHistory, remote.simHistory),
     updatedAt: Math.max(local.updatedAt||0, remote.updatedAt||0)
