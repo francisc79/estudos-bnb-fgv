@@ -1,14 +1,15 @@
-const CACHE = "estudos-bnb-fgv-v29";
+const CACHE = "estudos-bnb-fgv-v34";
 const ASSETS = [
   ".", "index.html", "styles.css", "app.js", "data.js", "manifest.webmanifest",
+  "assets/microfone-rgb.webp",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/icon.svg",
-  "podcasts/ep1-sfn-bnb-fne.mp3",
-  "podcasts/ep2-credito-garantias.mp3",
-  "podcasts/ep3-servicos-pix.mp3",
-  "podcasts/ep4-atualidades-lgpd-etica.mp3",
-  "podcasts/ep5-portugues-fgv.mp3",
-  "podcasts/ep6-matematica-logica.mp3",
-  "podcasts/ep7-ti-digital.mp3"
+  "podcasts/ep1-sfn-bnb-fne.mp3?v=34",
+  "podcasts/ep2-credito-garantias.mp3?v=34",
+  "podcasts/ep3-servicos-pix.mp3?v=34",
+  "podcasts/ep4-atualidades-lgpd-etica.mp3?v=34",
+  "podcasts/ep5-portugues-fgv.mp3?v=34",
+  "podcasts/ep6-matematica-logica.mp3?v=34",
+  "podcasts/ep7-ti-digital.mp3?v=34"
 ];
 self.addEventListener("install", e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
