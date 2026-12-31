@@ -54,8 +54,9 @@ h2.section{font-size:21px;margin:8px 0 12px;line-height:1.25}
 .player{background:var(--card);border:1px solid var(--orange);border-radius:20px;padding:18px;margin-bottom:16px}
 .player h3{font-size:17px;margin-bottom:4px}
 .player p{color:var(--muted);font-size:14px;margin-bottom:12px}
-.player-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.play-btn{background:var(--orange);color:#fff;border:0;width:64px;height:64px;border-radius:50%;font-size:26px;cursor:pointer;flex:0 0 64px}
+.player-controls{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:nowrap}
+.player-controls .skip-btn{flex:0 1 92px;min-width:84px;justify-content:center}
+.play-btn{background:var(--orange);color:#fff;border:0;width:72px;height:72px;border-radius:50%;font-size:26px;cursor:pointer;flex:0 0 72px;box-shadow:0 6px 24px rgba(255,106,0,.35)}
 .small-btn{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:12px 14px;font-weight:700;min-height:48px;cursor:pointer}
 .small-btn.active{background:var(--orange);border-color:var(--orange);color:#fff}
 .seek{width:100%;margin:14px 0 6px;accent-color:var(--orange);height:32px}
@@ -309,12 +310,14 @@ html,body{background:#0A0A0A;color-scheme:dark}
    As cores fluem em degradê suave, igual aos microfones RGB,
    sem sincronizar com o áudio. */
 .player-head-text p{margin-bottom:4px}
-.pod-mic-stage{position:relative;height:216px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse 70% 62% at 50% 58%,#14151c 0%,#0a0a0d 68%,transparent 100%);margin:2px 0 6px;pointer-events:none}
-.pod-mic-glow{position:absolute;left:50%;bottom:6px;width:280px;height:120px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(90deg,#00c2ff,#2563eb,#8b5cf6,#ff2e88,#ff6a00,#00c2ff);background-size:300% 100%;filter:blur(42px);opacity:.5;animation:podMicFlow 9s linear infinite}
-.pod-mic-img,.pod-mic-rgb{position:relative;height:212px;width:auto;display:block;-webkit-mask-image:radial-gradient(ellipse 78% 82% at 50% 48%,#000 62%,transparent 99%);mask-image:radial-gradient(ellipse 78% 82% at 50% 48%,#000 62%,transparent 99%)}
-.pod-mic-rgb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);mix-blend-mode:screen;opacity:.55;animation:podMicHue 9s linear infinite;-webkit-mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%);mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%)}
+.pod-mic-stage{position:relative;height:232px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;margin:4px -18px 8px;pointer-events:none}
+.pod-mic-stage::before{content:"";position:absolute;inset:-40% -20%;background:linear-gradient(100deg,#00c2ff,#2563eb,#8b5cf6,#ff2e88,#ff6a00,#00c2ff);background-size:300% 100%;filter:blur(64px);opacity:.34;animation:podMicFlow 11s linear infinite}
+.pod-mic-glow{position:absolute;left:50%;bottom:-24px;width:135%;height:190px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(90deg,#00c2ff,#2563eb,#8b5cf6,#ff2e88,#ff6a00,#00c2ff);background-size:300% 100%;filter:blur(48px);opacity:.62;animation:podMicFlow 9s linear infinite}
+.pod-mic-img,.pod-mic-rgb{position:relative;height:224px;width:auto;display:block;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 92% 94% at 50% 50%,#000 58%,transparent 98%);mask-image:radial-gradient(ellipse 92% 94% at 50% 50%,#000 58%,transparent 98%)}
+.pod-mic-rgb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:.55;animation:podMicHue 9s linear infinite;-webkit-mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%);mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%)}
+.speeds{flex-wrap:nowrap}
 @keyframes podMicFlow{from{background-position:0% 50%}to{background-position:300% 50%}}
 @keyframes podMicHue{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){
-  .pod-mic-glow,.pod-mic-rgb{animation:none}
+  .pod-mic-stage::before,.pod-mic-glow,.pod-mic-rgb{animation:none}
 }

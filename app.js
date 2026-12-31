@@ -304,13 +304,13 @@ function renderModule(id, restoreScroll){
       <div class="pod-mic-stage" aria-hidden="true"><div class="pod-mic-glow"></div><img class="pod-mic-img" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"><img class="pod-mic-rgb" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"></div>
       <audio id="pod" src="${m.podcast}" preload="metadata"></audio>
       <div class="player-controls">
-        <button class="play-btn" id="playBtn" aria-label="Ouvir podcast">${ic("play",30)}</button>
-        <button class="small-btn" id="back15" aria-label="Voltar 15 segundos">${ic("rotate-ccw",20)} 15s</button>
-        <button class="small-btn" id="fwd15" aria-label="Avançar 15 segundos">15s ${ic("rotate-cw",20)}</button>
+        <button class="small-btn skip-btn" id="back15" aria-label="Voltar 15 segundos">${ic("rotate-ccw",20)} 15s</button>
+        <button class="play-btn" id="playBtn" aria-label="Ouvir podcast">${ic("play",32)}</button>
+        <button class="small-btn skip-btn" id="fwd15" aria-label="Avançar 15 segundos">15s ${ic("rotate-cw",20)}</button>
       </div>
       <input class="seek" id="seek" type="range" min="0" max="100" value="0" aria-label="Progresso do podcast">
       <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
-      <div class="speeds"><span class="speed-label">${ic("gauge",20)} Velocidade</span>${[0.75,1,1.25,1.5,2].map(v=>`<button class="small-btn speed ${v===1?"active":""}" data-speed="${v}">${String(v).replace(".",",")}x</button>`).join("")}</div>
+      <div class="speeds"><span class="speed-label">${ic("gauge",20)} Velocidade</span>${[0.75,1,1.25].map(v=>`<button class="small-btn speed ${v===1?"active":""}" data-speed="${v}">${String(v).replace(".",",")}x</button>`).join("")}</div>
     </div>`;
   const openLessons = lessonOpenState(m);
   m.lessons.forEach((l,i)=>{
@@ -400,7 +400,7 @@ function wireVideos(root){
     if(!item) return;
     closeActiveVideo(item);
     const pod = document.getElementById("pod");
-    if(pod && !pod.paused){ pod.pause(); const pb=document.getElementById("playBtn"); if(pb) pb.innerHTML=ic("play",30); }
+    if(pod && !pod.paused){ pod.pause(); const pb=document.getElementById("playBtn"); if(pb) pb.innerHTML=ic("play",32); }
     // Player limpo a pedido do Antônio: só o vídeo e play/pause ao tocar.
     // controls=0 esconde barra/CC/engrenagem; rel=0 + voltar à miniatura no
     // fim evitam sugestões; cc_load_policy=0 sem legenda automática.
@@ -495,14 +495,13 @@ function wirePlayer(moduleId){
   const seek = document.getElementById("seek");
   const cur = document.getElementById("cur"), dur = document.getElementById("dur");
   play.addEventListener("click", ()=>{
-    if(audio.paused){ const pr=audio.play(); if(pr&&pr.catch)pr.catch(()=>{}); play.innerHTML=ic("pause",30); play.setAttribute("aria-label","Pausar podcast"); }
-    else { audio.pause(); play.innerHTML=ic("play",30); play.setAttribute("aria-label","Ouvir podcast"); }
+    if(audio.paused){ const pr=audio.play(); if(pr&&pr.catch)pr.catch(()=>{}); play.innerHTML=ic("pause",32); play.setAttribute("aria-label","Pausar podcast"); }
+    else { audio.pause(); play.innerHTML=ic("play",32); play.setAttribute("aria-label","Ouvir podcast"); }
   });
   const savedAudio = (state.audio||{})[moduleId] || {};
-  if(savedAudio.rate){
-    audio.playbackRate = savedAudio.rate;
-    document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("active", parseFloat(x.dataset.speed)===savedAudio.rate));
-  }
+  const savedRate = [0.75,1,1.25].includes(savedAudio.rate) ? savedAudio.rate : 1;
+  audio.playbackRate = savedRate;
+  document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("active", parseFloat(x.dataset.speed)===savedRate));
   audio.addEventListener("loadedmetadata", ()=>{
     dur.textContent = fmtTime(audio.duration);
     if(savedAudio.t && savedAudio.t > 1 && savedAudio.t < audio.duration-1){
@@ -519,7 +518,7 @@ function wirePlayer(moduleId){
     if(now-audioSaveAt > 2000){ audioSaveAt = now; snapshotSession(); }
   });
   audio.addEventListener("pause", snapshotSession);
-  audio.addEventListener("ended", ()=>{ play.innerHTML=ic("play",30); play.setAttribute("aria-label","Ouvir podcast"); snapshotSession(); });
+  audio.addEventListener("ended", ()=>{ play.innerHTML=ic("play",32); play.setAttribute("aria-label","Ouvir podcast"); snapshotSession(); });
   seek.addEventListener("input", ()=>{ if(audio.duration){ audio.currentTime = seek.value/100*audio.duration; snapshotSession(); } });
   document.getElementById("back15").addEventListener("click", ()=>{ audio.currentTime = Math.max(0, audio.currentTime-15); });
   document.getElementById("fwd15").addEventListener("click", ()=>{ audio.currentTime = Math.min(audio.duration||0, audio.currentTime+15); });
