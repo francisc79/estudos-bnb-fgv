@@ -313,7 +313,7 @@ function renderModule(id, restoreScroll){
   let html = `<button class="back" id="backBtn">${ic("arrow-left",20)} Voltar à trilha</button>
     <h2 class="section">Fase ${m.num} — ${esc(m.title)}</h2>
     <div class="player"><div class="player-head-text"><h3>${ic("headphones",22)} Podcast da fase</h3><p>${esc(m.podcastTitle)} · voz de professor</p></div>
-      <div class="pod-mic-stage" aria-hidden="true"><div class="pod-mic-bench"></div><div class="pod-mic-spill"></div><img class="pod-mic-reflection" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"><img class="pod-mic-img" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"><img class="pod-mic-halo" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"><img class="pod-mic-rgb" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"></div>
+      <div class="pod-mic-stage" aria-hidden="true"><div class="pod-mic-bench"></div><div class="pod-mic-spill"></div><img class="pod-mic-reflection" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"><img class="pod-mic-img" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"><div class="pod-mic-halo"></div><div class="pod-mic-rgb"></div></div>
       <audio id="pod" src="${m.podcast}" preload="metadata"></audio>
       <div class="player-controls">
         <button class="small-btn skip-btn" id="back15" aria-label="Voltar 15 segundos">${ic("rotate-ccw",20)} 15s</button>
