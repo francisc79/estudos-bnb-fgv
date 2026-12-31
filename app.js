@@ -421,6 +421,11 @@ function wireVideos(root){
         <iframe src="https://www.youtube-nocookie.com/embed/${id}?${params}" title="${esc(title)} — Banco Central do Brasil" loading="lazy" allow="accelerometer; autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
         <div class="video-cover" hidden><img src="https://img.youtube.com/vi/${id}/hqdefault.jpg" alt=""><span class="video-cover-play">${ic("play",30)}</span></div>
         <button class="video-toggle" aria-label="Pausar vídeo"><span class="video-toggle-icon">${ic("pause",34)}</span></button>
+        <div class="video-progress" role="slider" tabindex="0" aria-label="Progresso do vídeo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span class="video-time video-time-cur">0:00</span>
+          <span class="video-progress-track"><span class="video-progress-fill"></span><span class="video-progress-thumb"></span></span>
+          <span class="video-time video-time-dur">0:00</span>
+        </div>
         <button class="video-fs" aria-label="Aumentar a tela">${ic("maximize",18)}</button>
       </div>
       <p class="video-title playing">${esc(title)}</p>`;
@@ -433,7 +438,27 @@ function wireVideos(root){
     const embed = item.querySelector(".video-embed");
     const cover = item.querySelector(".video-cover");
     const fsBtn = item.querySelector(".video-fs");
+    const progress = item.querySelector(".video-progress");
+    const progressFill = item.querySelector(".video-progress-fill");
+    const progressThumb = item.querySelector(".video-progress-thumb");
+    const timeCur = item.querySelector(".video-time-cur");
+    const timeDur = item.querySelector(".video-time-dur");
     let playing = true, flashTimer = null;
+    // Barra de progresso arrastável: posição/duração vêm do infoDelivery do
+    // player; entre uma atualização e outra, estima pelo relógio local.
+    let vidDuration = 0, vidBaseTime = 0, vidBaseStamp = Date.now(), scrubbing = false, scrubTime = 0;
+    const paintProgress = t=>{
+      const ratio = vidDuration > 0 ? Math.min(1, Math.max(0, t / vidDuration)) : 0;
+      progressFill.style.width = (ratio*100) + "%";
+      progressThumb.style.left = (ratio*100) + "%";
+      timeCur.textContent = fmtTime(t);
+      timeDur.textContent = fmtTime(vidDuration);
+      progress.setAttribute("aria-valuenow", String(Math.round(ratio*100)));
+      progress.setAttribute("aria-valuetext", fmtTime(t) + " de " + fmtTime(vidDuration));
+    };
+    const currentVidTime = ()=> scrubbing ? scrubTime
+      : Math.min(vidDuration || Infinity, vidBaseTime + (playing ? (Date.now()-vidBaseStamp)/1000 : 0));
+    const progressTimer = setInterval(()=>{ if(!scrubbing) paintProgress(currentVidTime()); }, 250);
     // Pausado: cobre o player com a miniatura + play, escondendo o overlay
     // de sugestões/logo do YouTube. Tocando: nada por cima.
     const setPausedUI = paused=>{ cover.hidden = !paused; };
@@ -459,11 +484,60 @@ function wireVideos(root){
       clearTimeout(flashTimer);
       flashTimer = setTimeout(()=>{ if(playing) icon.classList.remove("show"); }, 600);
     };
-    const command = func=>{
-      try{ iframe.contentWindow.postMessage(JSON.stringify({event:"command",func,args:""}), "https://www.youtube-nocookie.com"); }catch(e){}
+    const command = (func, args)=>{
+      try{ iframe.contentWindow.postMessage(JSON.stringify({event:"command",func,args:args===undefined?"":args}), "https://www.youtube-nocookie.com"); }catch(e){}
     };
+    // Arrastar/tocar na barra busca o ponto, com prévia durante o arrasto e
+    // seek ao soltar; stopPropagation para não disparar o play/pause.
+    const seekFromEvent = e=>{
+      const track = progress.querySelector(".video-progress-track");
+      const rect = track.getBoundingClientRect();
+      const ratio = rect.width > 0 ? Math.min(1, Math.max(0, (e.clientX-rect.left)/rect.width)) : 0;
+      return ratio * vidDuration;
+    };
+    progress.addEventListener("pointerdown", e=>{
+      e.stopPropagation(); e.preventDefault();
+      if(!vidDuration) return;
+      scrubbing = true;
+      try{ progress.setPointerCapture(e.pointerId); }catch(err){}
+      scrubTime = seekFromEvent(e);
+      paintProgress(scrubTime);
+    });
+    progress.addEventListener("pointermove", e=>{
+      if(!scrubbing) return;
+      e.stopPropagation(); e.preventDefault();
+      scrubTime = seekFromEvent(e);
+      paintProgress(scrubTime);
+    });
+    const endScrub = e=>{
+      if(!scrubbing) return;
+      e.stopPropagation(); e.preventDefault();
+      scrubTime = seekFromEvent(e);
+      scrubbing = false;
+      vidBaseTime = scrubTime; vidBaseStamp = Date.now();
+      command("seekTo", [scrubTime, true]);
+      paintProgress(scrubTime);
+    };
+    progress.addEventListener("pointerup", endScrub);
+    progress.addEventListener("pointercancel", endScrub);
+    progress.addEventListener("click", e=>{ e.stopPropagation(); e.preventDefault(); });
+    progress.addEventListener("keydown", e=>{
+      if(!vidDuration) return;
+      let target = null;
+      if(e.key === "ArrowRight") target = currentVidTime() + 5;
+      else if(e.key === "ArrowLeft") target = currentVidTime() - 5;
+      else if(e.key === "Home") target = 0;
+      else if(e.key === "End") target = vidDuration;
+      if(target === null) return;
+      e.preventDefault(); e.stopPropagation();
+      target = Math.min(vidDuration, Math.max(0, target));
+      vidBaseTime = target; vidBaseStamp = Date.now();
+      command("seekTo", [target, true]);
+      paintProgress(target);
+    });
     flash("pause");
     toggle.addEventListener("click", ()=>{
+      vidBaseTime = currentVidTime(); vidBaseStamp = Date.now();
       playing = !playing;
       command(playing ? "playVideo" : "pauseVideo");
       toggle.setAttribute("aria-label", playing ? "Pausar vídeo" : "Continuar vídeo");
@@ -477,9 +551,15 @@ function wireVideos(root){
       if(!/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
       if(e.source !== iframe.contentWindow) return;
       let data; try{ data = typeof e.data==="string" ? JSON.parse(e.data) : e.data; }catch(err){ return; }
-      const st = data && data.info && typeof data.info.playerState==="number" ? data.info.playerState : null;
-      if(st===0){ finishThis(); } else if(st===1){ playing=true; setPausedUI(false); toggle.setAttribute("aria-label","Pausar vídeo"); }
-      else if(st===2){ playing=false; setPausedUI(true); icon.classList.remove("show"); toggle.setAttribute("aria-label","Continuar vídeo"); }
+      const info = data && data.info ? data.info : {};
+      if(typeof info.duration === "number" && info.duration > 0) vidDuration = info.duration;
+      if(typeof info.currentTime === "number" && !scrubbing){
+        vidBaseTime = info.currentTime; vidBaseStamp = Date.now();
+        paintProgress(info.currentTime);
+      }
+      const st = typeof info.playerState==="number" ? info.playerState : null;
+      if(st===0){ finishThis(); } else if(st===1){ playing=true; vidBaseStamp=Date.now(); setPausedUI(false); toggle.setAttribute("aria-label","Pausar vídeo"); }
+      else if(st===2){ playing=false; vidBaseTime=currentVidTime(); vidBaseStamp=Date.now(); setPausedUI(true); icon.classList.remove("show"); toggle.setAttribute("aria-label","Continuar vídeo"); }
     };
     // Fecha este player e volta pra miniatura (selo Assistido mantido).
     const closeThis = ()=>{
@@ -487,6 +567,7 @@ function wireVideos(root){
       document.removeEventListener("fullscreenchange", onFsChange);
       document.removeEventListener("webkitfullscreenchange", onFsChange);
       clearTimeout(flashTimer);
+      clearInterval(progressTimer);
       if((document.fullscreenElement === embed || document.webkitFullscreenElement === embed) && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
       if(activeVideo && activeVideo.item === item) activeVideo = null;
       item.innerHTML = videoCardHTML({id:id, t:title}, (state.watchedVideos||[]).includes(id))
@@ -507,6 +588,7 @@ function wireVideos(root){
       document.removeEventListener("fullscreenchange", onFsChange);
       document.removeEventListener("webkitfullscreenchange", onFsChange);
       clearTimeout(flashTimer);
+      clearInterval(progressTimer);
       if((document.fullscreenElement === embed || document.webkitFullscreenElement === embed) && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
       if(activeVideo && activeVideo.item === item) activeVideo = null;
       const pendingList = item.parentElement;

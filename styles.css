@@ -196,7 +196,14 @@ button:active:not(:disabled){transform:scale(.97)}
 .video-cover-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff}
 .video-cover-play .lic{background:rgba(255,106,0,.92);border-radius:50%;padding:14px;width:60px;height:60px;box-sizing:border-box}
 .video-toggle{z-index:2}
-.video-fs{position:absolute;right:8px;bottom:8px;z-index:3;width:38px;height:38px;border:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+/* Barra de progresso arrastável do vídeo: área de toque alta, barra fina */
+.video-progress{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;gap:8px;padding:14px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.65));cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;outline:none}
+.video-progress:focus-visible{box-shadow:inset 0 0 0 2px var(--orange)}
+.video-time{color:#fff;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.8);flex:none;min-width:30px;text-align:center}
+.video-progress-track{position:relative;flex:1;height:4px;border-radius:999px;background:rgba(255,255,255,.35)}
+.video-progress-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:var(--orange)}
+.video-progress-thumb{position:absolute;top:50%;left:0;width:13px;height:13px;border-radius:50%;background:var(--orange);box-shadow:0 1px 5px rgba(0,0,0,.55);transform:translate(-50%,-50%)}
+.video-fs{position:absolute;right:8px;bottom:42px;z-index:3;width:38px;height:38px;border:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .video-fs:active{transform:scale(.93)}
 .video-embed:fullscreen{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:#000}
 .video-embed:-webkit-full-screen{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:#000}
@@ -315,25 +322,25 @@ html,body{background:#0A0A0A;color-scheme:dark}
 .player-head-text p{margin-bottom:4px}
 .pod-mic-stage{position:relative;height:252px;overflow:hidden;background:#000;margin:4px -18px 8px;pointer-events:none}
 /* Bancada escura: superfície discreta sob a base, desvanecendo no preto */
-.pod-mic-bench{position:absolute;left:50%;bottom:6px;width:340px;max-width:92%;height:64px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse 50% 50% at 50% 42%,rgba(255,255,255,.10),rgba(255,255,255,.035) 46%,transparent 72%)}
+.pod-mic-bench{position:absolute;left:50%;bottom:6px;width:280px;max-width:84%;height:52px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse 50% 50% at 50% 42%,rgba(255,255,255,.07),rgba(255,255,255,.02) 42%,transparent 72%)}
 .pod-mic-bench::after{content:"";position:absolute;left:8%;right:8%;top:34px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent)}
 /* Rainbow de alta qualidade: cores puras e saturadas, como LED de verdade */
 .pod-mic-stage{--pod-rainbow:linear-gradient(90deg,#00f0ff 0%,#0066ff 14%,#7b00ff 28%,#ff00e5 42%,#ff0055 56%,#ff6a00 70%,#ffe600 82%,#00ff85 92%,#00f0ff 100%)}
 /* Brilho da luz derramado só na bancada, logo abaixo da base */
-.pod-mic-spill{position:absolute;left:50%;bottom:14px;width:240px;height:42px;transform:translateX(-50%);border-radius:50%;background:var(--pod-rainbow);background-size:300% 100%;filter:blur(15px) saturate(1.6);opacity:.65;animation:podMicFlow 6s linear infinite}
+.pod-mic-spill{position:absolute;left:50%;bottom:20px;width:150px;height:26px;transform:translateX(-50%);border-radius:50%;background:var(--pod-rainbow);background-size:300% 100%;filter:blur(10px) saturate(1.25);opacity:.32;animation:podMicFlow 12s linear infinite}
 .pod-mic-img,.pod-mic-reflection{position:absolute;left:50%;bottom:30px;height:216px;width:auto;display:block;mix-blend-mode:screen;transform:translateX(-50%)}
 .pod-mic-img{-webkit-mask-image:radial-gradient(ellipse 94% 96% at 50% 50%,#000 62%,transparent 99%);mask-image:radial-gradient(ellipse 94% 96% at 50% 50%,#000 62%,transparent 99%)}
 /* Reflexo espelhado da base e das luzes na bancada, cores vivas */
-.pod-mic-reflection{bottom:auto;top:212px;transform:translateX(-50%) scaleY(-.55);transform-origin:50% 0;opacity:.45;animation:podMicReflect 6s linear infinite;-webkit-mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.6) 9%,transparent 20%);mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.6) 9%,transparent 20%)}
+.pod-mic-reflection{bottom:auto;top:212px;transform:translateX(-50%) scaleY(-.55);transform-origin:50% 0;opacity:.22;animation:podMicReflect 12s linear infinite;-webkit-mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.45) 6%,transparent 13%);mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.45) 6%,transparent 13%)}
 /* Faixas RGB: gradiente rainbow puro recortado pela própria foto
    (máscara de luminância intersectada com as duas faixas), fluindo */
-.pod-mic-rgb,.pod-mic-halo{position:absolute;left:50%;bottom:30px;width:133px;height:216px;transform:translateX(-50%);mix-blend-mode:screen;background:var(--pod-rainbow);background-size:300% 100%;animation:podMicFlow 6s linear infinite;-webkit-mask-image:url("assets/microfone-rgb.webp"),linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%);-webkit-mask-size:100% 100%,100% 100%;-webkit-mask-composite:source-in;mask-image:url("assets/microfone-rgb.webp"),linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%);mask-size:100% 100%,100% 100%;mask-mode:luminance,alpha;mask-composite:intersect}
-.pod-mic-rgb{opacity:1;filter:saturate(1.7) brightness(1.35) contrast(1.15)}
-/* Halo intenso e nítido ao redor das faixas acesas */
-.pod-mic-halo{opacity:.95;filter:blur(9px) saturate(1.9) brightness(1.45)}
+.pod-mic-rgb,.pod-mic-halo{position:absolute;left:50%;bottom:30px;width:133px;height:216px;transform:translateX(-50%);mix-blend-mode:screen;background:var(--pod-rainbow);background-size:300% 100%;animation:podMicFlow 12s linear infinite;-webkit-mask-image:url("assets/microfone-rgb.webp"),linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%);-webkit-mask-size:100% 100%,100% 100%;-webkit-mask-composite:source-in;mask-image:url("assets/microfone-rgb.webp"),linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%);mask-size:100% 100%,100% 100%;mask-mode:luminance,alpha;mask-composite:intersect}
+.pod-mic-rgb{opacity:.88;filter:saturate(1.35) brightness(1.12) contrast(1.05)}
+/* Halo contido e suave ao redor das faixas acesas */
+.pod-mic-halo{opacity:.5;filter:blur(6px) saturate(1.4) brightness(1.15)}
 .speeds{flex-wrap:nowrap}
 @keyframes podMicFlow{from{background-position:0% 50%}to{background-position:300% 50%}}
-@keyframes podMicReflect{from{filter:blur(1.5px) hue-rotate(0deg) saturate(2) brightness(1.35)}to{filter:blur(1.5px) hue-rotate(360deg) saturate(2) brightness(1.35)}}
+@keyframes podMicReflect{from{filter:blur(1.5px) hue-rotate(0deg) saturate(1.4) brightness(1.1)}to{filter:blur(1.5px) hue-rotate(360deg) saturate(1.4) brightness(1.1)}}
 @media (prefers-reduced-motion: reduce){
   .pod-mic-spill,.pod-mic-rgb,.pod-mic-halo,.pod-mic-reflection{animation:none}
 }
