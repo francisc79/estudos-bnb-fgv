@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="#0A0A0A"/>
   <!-- Telhado -->
-  <path d="M76 196 L256 84 L436 196 Z" fill="#FF6A00" stroke="#FF6A00" stroke-width="12" stroke-linejoin="round"/>
-  <circle cx="256" cy="160" r="26" fill="#0A0A0A"/>
+  <path d="M76 209 L256 97 L436 209 Z" fill="#FF6A00" stroke="#FF6A00" stroke-width="12" stroke-linejoin="round"/>
+  <circle cx="256" cy="173" r="26" fill="#0A0A0A"/>
   <!-- Colunas -->
   <g fill="#FFFFFF">
-    <rect x="108" y="232" width="44" height="104" rx="14"/>
-    <rect x="192" y="232" width="44" height="104" rx="14"/>
-    <rect x="276" y="232" width="44" height="104" rx="14"/>
-    <rect x="360" y="232" width="44" height="104" rx="14"/>
+    <rect x="108" y="245" width="44" height="104" rx="14"/>
+    <rect x="192" y="245" width="44" height="104" rx="14"/>
+    <rect x="276" y="245" width="44" height="104" rx="14"/>
+    <rect x="360" y="245" width="44" height="104" rx="14"/>
   </g>
   <!-- Base -->
-  <rect x="76" y="368" width="360" height="40" rx="20" fill="#FF6A00"/>
+  <rect x="76" y="381" width="360" height="40" rx="20" fill="#FF6A00"/>
 </svg>
