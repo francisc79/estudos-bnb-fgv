@@ -333,7 +333,7 @@ function renderModule(id, restoreScroll){
   const phaseVideos = moduleVideos(m);
   if(phaseVideos.length){
     const seenPhase = phaseVideos.filter(v=>(state.watchedVideos||[]).includes(v.id)).length;
-    html += `<p class="videos-phase-note">${ic("clapperboard",18)} Vídeos do Banco Central dentro de cada lição, por assunto${seenPhase?` — você já assistiu ${seenPhase} de ${phaseVideos.length} nesta fase`:""}.</p>`;
+    html += `<p class="videos-phase-note">${ic("clapperboard",18)} Vídeos curtos dentro de cada lição, por assunto${seenPhase?` — você já assistiu ${seenPhase} de ${phaseVideos.length} nesta fase`:""}.</p>`;
   }
   const openLessons = lessonOpenState(m);
   m.lessons.forEach((l,i)=>{
@@ -371,7 +371,7 @@ function videoCardHTML(v, seen){
         <span class="video-thumb"><img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy">
         <span class="video-play">${ic("play",26)}</span>
         ${seen?`<span class="video-seen">${ic("check",16)} Assistido</span>`:""}</span>
-        <span class="video-title">${esc(v.t)}</span>
+        <span class="video-title">${esc(v.t)}${v.c?`<span class="video-channel">${esc(v.c)}${v.d?` · ${esc(v.d)}`:""}</span>`:""}</span>
       </button></div>`;
 }
 function moduleVideos(m){
@@ -384,7 +384,7 @@ function lessonVideosSection(l){
   const pending = videos.filter(v=>!watched.includes(v.id));
   const seen = videos.filter(v=>watched.includes(v.id));
   let html = `<section class="videos lesson-videos"><h4>${ic("clapperboard",20)} Vídeos desta lição</h4>
-    <p class="videos-note">Vídeos curtos oficiais do Banco Central (série Pílulas É DA SUA CONTA) sobre este assunto. Precisam de internet para tocar.${l.vn?` ${esc(l.vn)}`:""}${seen.length?` Você já assistiu ${seen.length} de ${videos.length} desta lição.`:""}</p>`;
+    <p class="videos-note">Vídeos curtos sobre este assunto, de canais oficiais e educacionais. Precisam de internet para tocar.${l.vn?` ${esc(l.vn)}`:""}${seen.length?` Você já assistiu ${seen.length} de ${videos.length} desta lição.`:""}</p>`;
   if(pending.length){
     html += `<div class="video-list">` + pending.map(v=>videoCardHTML(v,false)).join("") + `</div>`;
   } else {
@@ -641,7 +641,7 @@ function wireVideos(root){
         if(phaseNote){
           const phaseTotal = document.querySelectorAll(".lesson-videos [data-video-item]").length;
           const phaseSeen = document.querySelectorAll(".lesson-videos .watched-group [data-video-item]").length;
-          phaseNote.innerHTML = `${ic("clapperboard",18)} Vídeos do Banco Central dentro de cada lição, por assunto — você já assistiu ${phaseSeen} de ${phaseTotal} nesta fase.`;
+          phaseNote.innerHTML = `${ic("clapperboard",18)} Vídeos curtos dentro de cada lição, por assunto — você já assistiu ${phaseSeen} de ${phaseTotal} nesta fase.`;
         }
         // Último não assistido: mostra o parabéns no lugar da lista.
         if(pendingList && !pendingList.querySelector("[data-video-item]")){

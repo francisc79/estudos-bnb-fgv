@@ -350,3 +350,5 @@ html,body{background:#0A0A0A;color-scheme:dark}
 @media (prefers-reduced-motion: reduce){
   .pod-mic-spill,.pod-mic-rgb,.pod-mic-halo,.pod-mic-reflection{animation:none}
 }
+
+.video-channel{display:block;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--muted)}
