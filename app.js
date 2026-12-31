@@ -152,6 +152,12 @@ function wireLessons(m){
       if(!card || !body || !m.lessons[i]) return;
       const openState = lessonOpenState(m);
       const willOpen = !openState[i];
+      // Vídeo tocando numa lição que vai fechar: fecha o player junto,
+      // para o som não continuar com a lição recolhida.
+      if(typeof activeVideo !== "undefined" && activeVideo && activeVideo.item){
+        const activeLesson = activeVideo.item.closest(".lesson");
+        if(activeLesson && !(willOpen && activeLesson === card)) closeActiveVideo();
+      }
       // Acordeão único: abrir uma fecha as outras da mesma fase;
       // clicar na aberta fecha ela (todas recolhidas é permitido).
       m.lessons.forEach((_,j)=>{ openState[j] = willOpen && j === i; });
@@ -324,6 +330,11 @@ function renderModule(id, restoreScroll){
       <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
       <div class="speeds"><span class="speed-label">${ic("gauge",20)} Velocidade</span>${[0.75,1,1.25].map(v=>`<button class="small-btn speed ${v===1?"active":""}" data-speed="${v}">${String(v).replace(".",",")}x</button>`).join("")}</div>
     </div>`;
+  const phaseVideos = moduleVideos(m);
+  if(phaseVideos.length){
+    const seenPhase = phaseVideos.filter(v=>(state.watchedVideos||[]).includes(v.id)).length;
+    html += `<p class="videos-phase-note">${ic("clapperboard",18)} Vídeos do Banco Central dentro de cada lição, por assunto${seenPhase?` — você já assistiu ${seenPhase} de ${phaseVideos.length} nesta fase`:""}.</p>`;
+  }
   const openLessons = lessonOpenState(m);
   m.lessons.forEach((l,i)=>{
     const open = !!openLessons[i];
@@ -335,10 +346,10 @@ function renderModule(id, restoreScroll){
       <div class="lesson-body" id="lesson-body-${i}" aria-hidden="${!open}"${open?"":" inert"}>
         <div class="lesson-body-inner"><p>${esc(l.r)}</p>
         <div class="macete">${ic("lightbulb",20)}<div><strong>Macete:</strong> ${esc(l.m)}</div></div>
-        <p class="exemplo"><strong>Exemplo:</strong> ${esc(l.e)}</p></div>
+        <p class="exemplo"><strong>Exemplo:</strong> ${esc(l.e)}</p>
+        ${lessonVideosSection(l)}</div>
       </div></article>`;
   });
-  html += videosSection(m);
   html += `<button class="cta" id="startQuiz">${ic("list-checks",24)} ${st.done?"Refazer as 10 questões":"Responder as 10 questões da fase"}</button>
     <p style="color:var(--muted);line-height:1.5">Questões inéditas no estilo FGV, com gabarito comentado. Acerte pelo menos 60% para desbloquear a próxima fase.${st.best?` Seu melhor resultado: ${st.best}%.`:""}</p>`;
   app.innerHTML = html;
@@ -363,17 +374,21 @@ function videoCardHTML(v, seen){
         <span class="video-title">${esc(v.t)}</span>
       </button></div>`;
 }
-function videosSection(m){
-  if(!m.videos || !m.videos.length) return "";
+function moduleVideos(m){
+  return (m.lessons||[]).flatMap(l=>l.videos||[]);
+}
+function lessonVideosSection(l){
+  const videos = l.videos || [];
+  if(!videos.length) return "";
   const watched = state.watchedVideos || [];
-  const pending = m.videos.filter(v=>!watched.includes(v.id));
-  const seen = m.videos.filter(v=>watched.includes(v.id));
-  let html = `<section class="videos"><h3>${ic("clapperboard",22)} Vídeos do Banco Central</h3>
-    <p class="videos-note">Vídeos curtos oficiais do canal do Banco Central no YouTube (série Pílulas É DA SUA CONTA), por assunto desta fase. Precisam de internet para tocar.${seen.length?` Você já assistiu ${seen.length} de ${m.videos.length}.`:""}</p>`;
+  const pending = videos.filter(v=>!watched.includes(v.id));
+  const seen = videos.filter(v=>watched.includes(v.id));
+  let html = `<section class="videos lesson-videos"><h4>${ic("clapperboard",20)} Vídeos desta lição</h4>
+    <p class="videos-note">Vídeos curtos oficiais do Banco Central (série Pílulas É DA SUA CONTA) sobre este assunto. Precisam de internet para tocar.${l.vn?` ${esc(l.vn)}`:""}${seen.length?` Você já assistiu ${seen.length} de ${videos.length} desta lição.`:""}</p>`;
   if(pending.length){
     html += `<div class="video-list">` + pending.map(v=>videoCardHTML(v,false)).join("") + `</div>`;
   } else {
-    html += `<p class="videos-done">${ic("trophy",20)} Parabéns! Você assistiu todos os vídeos desta fase.</p>`;
+    html += `<p class="videos-done">${ic("trophy",20)} Parabéns! Você assistiu todos os vídeos desta lição.</p>`;
   }
   if(seen.length){
     html += `<button class="watched-toggle" data-watched-toggle aria-expanded="false">
@@ -620,12 +635,19 @@ function wireVideos(root){
         const label = section.querySelector("[data-watched-toggle] > span:first-child");
         if(label) label.innerHTML = `${ic("check",18)} Assistidos (${seenCount})`;
         const note = section.querySelector(".videos-note");
-        if(note) note.textContent = `Vídeos curtos oficiais do canal do Banco Central no YouTube (série Pílulas É DA SUA CONTA), por assunto desta fase. Precisam de internet para tocar. Você já assistiu ${seenCount} de ${total}.`;
+        if(note) note.textContent = note.textContent.replace(/ Você já assistiu \d+ de \d+ desta lição\.$/, "") + ` Você já assistiu ${seenCount} de ${total} desta lição.`;
+        // Contador da fase (todas as lições) também atualiza na hora.
+        const phaseNote = document.querySelector(".videos-phase-note");
+        if(phaseNote){
+          const phaseTotal = document.querySelectorAll(".lesson-videos [data-video-item]").length;
+          const phaseSeen = document.querySelectorAll(".lesson-videos .watched-group [data-video-item]").length;
+          phaseNote.innerHTML = `${ic("clapperboard",18)} Vídeos do Banco Central dentro de cada lição, por assunto — você já assistiu ${phaseSeen} de ${phaseTotal} nesta fase.`;
+        }
         // Último não assistido: mostra o parabéns no lugar da lista.
         if(pendingList && !pendingList.querySelector("[data-video-item]")){
           const done = document.createElement("p");
           done.className = "videos-done";
-          done.innerHTML = `${ic("trophy",20)} Parabéns! Você assistiu todos os vídeos desta fase.`;
+          done.innerHTML = `${ic("trophy",20)} Parabéns! Você assistiu todos os vídeos desta lição.`;
           pendingList.replaceWith(done);
         }
       };

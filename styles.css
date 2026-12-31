@@ -153,6 +153,12 @@ button:active:not(:disabled){transform:scale(.97)}
 .videos{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:18px;margin-bottom:12px;animation:screenIn .28s ease both}
 .videos h3{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:8px}
 .videos h3 .lic{color:var(--orange)}
+.videos-phase-note{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;line-height:1.5;margin:2px 2px 12px}
+.videos-phase-note .lic{color:var(--orange);flex:none}
+.lesson-videos{background:none;border:0;border-top:1px solid var(--border);border-radius:0;padding:14px 0 8px;margin:8px 0 6px;animation:none}
+.lesson-videos h4{display:flex;align-items:center;gap:9px;font-size:16px;margin:0 0 6px}
+.lesson-videos h4 .lic{color:var(--orange)}
+.lesson-videos .videos-note{font-size:13px;margin-bottom:12px}
 .videos-note{color:var(--muted);font-size:14px;line-height:1.5;margin-bottom:14px}
 .video-list{display:grid;grid-template-columns:1fr;gap:12px}
 @media (min-width:560px){.video-list{grid-template-columns:1fr 1fr}}
