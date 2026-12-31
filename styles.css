@@ -304,3 +304,35 @@ html,body{background:#0A0A0A;color-scheme:dark}
 .splash-sub{position:absolute;left:0;right:0;top:calc(50% + 134px);text-align:center;color:#A1A1AA;font-size:15px;animation:splashFade .65s ease 1.32s both}
 @keyframes splashFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion: reduce){#splash{display:none}}
+
+/* Microfone RGB de podcast no card: luz troca de cor e reage à voz.
+   --mic-level (0..1) é atualizado pelo AnalyserNode durante o play;
+   pausado, a luz só respira devagar. */
+.player{--mic-level:0}
+.player-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.player-head-text{min-width:0}
+.player-head-text p{margin-bottom:12px}
+.pod-mic-wrap{flex:0 0 auto;width:72px;height:90px;margin:-6px -4px 2px 0;pointer-events:none}
+.pod-mic{width:100%;height:100%;display:block;overflow:visible;transform:scale(calc(1 + var(--mic-level)*.045));transform-origin:50% 55%;transition:transform .09s ease-out}
+.mic-glow{fill:#ff6a00;opacity:calc(.12 + var(--mic-level)*.45);transform-origin:42px 42px;animation:micHueGlow 9s linear infinite}
+.mic-arm{stroke:#3a3f47;stroke-width:3.2;stroke-linecap:round}
+.mic-joint{fill:#2a2d33;stroke:#4a4f58;stroke-width:1.4}
+.mic-mount{fill:none;stroke:#454b55;stroke-width:3.4;stroke-linecap:round}
+.mic-knob{fill:#2a2d33;stroke:#565d68;stroke-width:1.2}
+.mic-body{fill:#17181d;stroke:#3d434d;stroke-width:1.6}
+.mic-grille{fill:none;stroke:#3a404a;stroke-width:1.6}
+.mic-shine{fill:rgba(255,255,255,.10)}
+.mic-rgb{animation:micHueRgb 7s linear infinite}
+.mic-rgb-dot{fill:#ff6a00;animation:micHue 7s linear infinite;opacity:calc(.55 + var(--mic-level)*.45)}
+.mic-stem{stroke:#454b55;stroke-width:4;stroke-linecap:round}
+.mic-base{fill:#22252b;stroke:#3d434d;stroke-width:1.2}
+.player:not(.playing) .mic-glow{animation:micHueGlow 9s linear infinite,micBreathe 3.8s ease-in-out infinite}
+@keyframes micHue{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
+@keyframes micHueGlow{from{filter:blur(9px) hue-rotate(0deg)}to{filter:blur(9px) hue-rotate(360deg)}}
+@keyframes micHueRgb{from{filter:hue-rotate(0deg) drop-shadow(0 0 calc(2px + var(--mic-level)*9px) rgba(255,80,180,.85))}to{filter:hue-rotate(360deg) drop-shadow(0 0 calc(2px + var(--mic-level)*9px) rgba(255,80,180,.85))}}
+@keyframes micBreathe{0%,100%{opacity:.14;transform:scale(.94)}50%{opacity:.30;transform:scale(1.05)}}
+@media (prefers-reduced-motion: reduce){
+  .pod-mic{transform:none;transition:none}
+  .mic-glow,.mic-rgb,.mic-rgb-dot,.player:not(.playing) .mic-glow{animation:none}
+  .mic-glow{opacity:.22}
+}
