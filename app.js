@@ -478,7 +478,7 @@ function wireVideos(root){
       if(e.source !== iframe.contentWindow) return;
       let data; try{ data = typeof e.data==="string" ? JSON.parse(e.data) : e.data; }catch(err){ return; }
       const st = data && data.info && typeof data.info.playerState==="number" ? data.info.playerState : null;
-      if(st===0){ closeThis(); } else if(st===1){ playing=true; setPausedUI(false); toggle.setAttribute("aria-label","Pausar vídeo"); }
+      if(st===0){ finishThis(); } else if(st===1){ playing=true; setPausedUI(false); toggle.setAttribute("aria-label","Pausar vídeo"); }
       else if(st===2){ playing=false; setPausedUI(true); icon.classList.remove("show"); toggle.setAttribute("aria-label","Continuar vídeo"); }
     };
     // Fecha este player e volta pra miniatura (selo Assistido mantido).
@@ -492,6 +492,76 @@ function wireVideos(root){
       item.innerHTML = videoCardHTML({id:id, t:title}, (state.watchedVideos||[]).includes(id))
         .replace(/^<div class="video-item"[^>]*>/, "").replace(/<\/div>$/, "");
       wireVideos(item);
+    };
+    // Terminou: some imediatamente da lista de não assistidos (recolhe +
+    // fade ~350ms), o próximo sobe pro lugar dele e ele entra no grupo
+    // recolhido "Assistidos". Replay de já assistido só volta à miniatura.
+    let finishing = false;
+    const finishThis = ()=>{
+      if(finishing) return;
+      finishing = true;
+      const section = item.closest(".videos");
+      const inWatched = !!item.closest(".watched-group");
+      if(!section || inWatched){ closeThis(); return; }
+      window.removeEventListener("message", onMsg);
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      clearTimeout(flashTimer);
+      if((document.fullscreenElement === embed || document.webkitFullscreenElement === embed) && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+      if(activeVideo && activeVideo.item === item) activeVideo = null;
+      const pendingList = item.parentElement;
+      const settle = ()=>{
+        // Move o card (já com selo Assistido) pro grupo recolhido.
+        item.classList.remove("leaving");
+        item.removeAttribute("style");
+        item.innerHTML = videoCardHTML({id:id, t:title}, true)
+          .replace(/^<div class="video-item"[^>]*>/, "").replace(/<\/div>$/, "");
+        let group = section.querySelector(".watched-group");
+        if(!group){
+          const toggleBtn = document.createElement("button");
+          toggleBtn.className = "watched-toggle";
+          toggleBtn.setAttribute("data-watched-toggle", "");
+          toggleBtn.setAttribute("aria-expanded", "false");
+          toggleBtn.innerHTML = `<span>${ic("check",18)} Assistidos (0)</span><span class="watched-chevron">${ic("chevron-down",20)}</span>`;
+          group = document.createElement("div");
+          group.className = "watched-group";
+          group.innerHTML = `<div class="video-list"></div>`;
+          section.appendChild(toggleBtn);
+          section.appendChild(group);
+          wireVideos(section);
+        }
+        group.querySelector(".video-list").appendChild(item);
+        wireVideos(item);
+        // Atualiza contador do grupo e da nota da seção.
+        const seenCount = group.querySelectorAll("[data-video-item]").length;
+        const total = section.querySelectorAll("[data-video-item]").length;
+        const label = section.querySelector("[data-watched-toggle] > span:first-child");
+        if(label) label.innerHTML = `${ic("check",18)} Assistidos (${seenCount})`;
+        const note = section.querySelector(".videos-note");
+        if(note) note.textContent = `Vídeos curtos oficiais do canal do Banco Central no YouTube (série Pílulas É DA SUA CONTA), por assunto desta fase. Precisam de internet para tocar. Você já assistiu ${seenCount} de ${total}.`;
+        // Último não assistido: mostra o parabéns no lugar da lista.
+        if(pendingList && !pendingList.querySelector("[data-video-item]")){
+          const done = document.createElement("p");
+          done.className = "videos-done";
+          done.innerHTML = `${ic("trophy",20)} Parabéns! Você assistiu todos os vídeos desta fase.`;
+          pendingList.replaceWith(done);
+        }
+      };
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(reduced){ settle(); return; }
+      try{
+        item.style.height = item.offsetHeight + "px";
+        item.classList.add("leaving");
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          item.style.height = "0px";
+          item.style.opacity = "0";
+          item.style.marginBottom = "-12px";
+        }));
+        let doneOnce = false;
+        const finish = ()=>{ if(doneOnce) return; doneOnce = true; settle(); };
+        item.addEventListener("transitionend", e=>{ if(e.propertyName === "height") finish(); }, {once:true});
+        setTimeout(finish, 420); // se a animação falhar, remove direto
+      }catch(e){ settle(); }
     };
     activeVideo = {item:item, close:closeThis};
     window.addEventListener("message", onMsg);
