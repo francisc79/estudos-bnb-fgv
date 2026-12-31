@@ -307,17 +307,28 @@ html,body{background:#0A0A0A;color-scheme:dark}
 @media (prefers-reduced-motion: reduce){#splash{display:none}}
 
 /* Microfone RGB realista no centro do card do podcast.
-   As cores fluem em degradê suave, igual aos microfones RGB,
-   sem sincronizar com o áudio. */
+   Ambiente todo preto: só as duas faixas de luz do microfone
+   ficam acesas, fluindo em degradê em tempo real, com reflexo
+   na bancada logo abaixo da base. Sem sincronizar com o áudio. */
 .player-head-text p{margin-bottom:4px}
-.pod-mic-stage{position:relative;height:232px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;margin:4px -18px 8px;pointer-events:none}
-.pod-mic-stage::before{content:"";position:absolute;inset:-40% -20%;background:linear-gradient(100deg,#00c2ff,#2563eb,#8b5cf6,#ff2e88,#ff6a00,#00c2ff);background-size:300% 100%;filter:blur(64px);opacity:.34;animation:podMicFlow 11s linear infinite}
-.pod-mic-glow{position:absolute;left:50%;bottom:-24px;width:135%;height:190px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(90deg,#00c2ff,#2563eb,#8b5cf6,#ff2e88,#ff6a00,#00c2ff);background-size:300% 100%;filter:blur(48px);opacity:.62;animation:podMicFlow 9s linear infinite}
-.pod-mic-img,.pod-mic-rgb{position:relative;height:224px;width:auto;display:block;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 92% 94% at 50% 50%,#000 58%,transparent 98%);mask-image:radial-gradient(ellipse 92% 94% at 50% 50%,#000 58%,transparent 98%)}
-.pod-mic-rgb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:.55;animation:podMicHue 9s linear infinite;-webkit-mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%);mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%)}
+.pod-mic-stage{position:relative;height:252px;overflow:hidden;background:#000;margin:4px -18px 8px;pointer-events:none}
+/* Bancada escura: superfície discreta sob a base, desvanecendo no preto */
+.pod-mic-bench{position:absolute;left:50%;bottom:6px;width:340px;max-width:92%;height:64px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse 50% 50% at 50% 42%,rgba(255,255,255,.10),rgba(255,255,255,.035) 46%,transparent 72%)}
+.pod-mic-bench::after{content:"";position:absolute;left:8%;right:8%;top:34px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent)}
+/* Brilho da luz derramado só na bancada, logo abaixo da base */
+.pod-mic-spill{position:absolute;left:50%;bottom:16px;width:230px;height:40px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(90deg,#00c2ff,#2563eb,#8b5cf6,#ff2e88,#ff6a00,#00c2ff);background-size:300% 100%;filter:blur(16px);opacity:.5;animation:podMicFlow 7s linear infinite}
+.pod-mic-img,.pod-mic-rgb,.pod-mic-halo,.pod-mic-reflection{position:absolute;left:50%;bottom:30px;height:216px;width:auto;display:block;mix-blend-mode:screen;transform:translateX(-50%)}
+.pod-mic-img{-webkit-mask-image:radial-gradient(ellipse 94% 96% at 50% 50%,#000 62%,transparent 99%);mask-image:radial-gradient(ellipse 94% 96% at 50% 50%,#000 62%,transparent 99%)}
+/* Reflexo espelhado da base e das luzes na bancada */
+.pod-mic-reflection{bottom:auto;top:212px;transform:translateX(-50%) scaleY(-.55);transform-origin:50% 0;opacity:.34;filter:blur(1.5px) saturate(1.3);-webkit-mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.55) 9%,transparent 20%);mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.55) 9%,transparent 20%)}
+/* Halo pequeno e localizado ao redor das faixas acesas */
+.pod-mic-halo{opacity:.75;animation:podMicHalo 7s linear infinite;-webkit-mask-image:linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%)}
+/* As faixas RGB em si, vivas e trocando de cor */
+.pod-mic-rgb{opacity:.9;animation:podMicHue 7s linear infinite;-webkit-mask-image:linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 54%,#000 58%,#000 66%,transparent 70%,transparent 86%,#000 90%,#000 97%,transparent 100%)}
 .speeds{flex-wrap:nowrap}
 @keyframes podMicFlow{from{background-position:0% 50%}to{background-position:300% 50%}}
-@keyframes podMicHue{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
+@keyframes podMicHue{from{filter:hue-rotate(0deg) saturate(1.45) brightness(1.18)}to{filter:hue-rotate(360deg) saturate(1.45) brightness(1.18)}}
+@keyframes podMicHalo{from{filter:blur(7px) hue-rotate(0deg) saturate(1.6) brightness(1.25)}to{filter:blur(7px) hue-rotate(360deg) saturate(1.6) brightness(1.25)}}
 @media (prefers-reduced-motion: reduce){
-  .pod-mic-stage::before,.pod-mic-glow,.pod-mic-rgb{animation:none}
+  .pod-mic-spill,.pod-mic-rgb,.pod-mic-halo{animation:none}
 }

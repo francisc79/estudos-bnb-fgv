@@ -1,4 +1,4 @@
-const CACHE = "estudos-bnb-fgv-v37";
+const CACHE = "estudos-bnb-fgv-v38";
 const ASSETS = [
   ".", "index.html", "styles.css", "app.js", "data.js", "manifest.webmanifest",
   "assets/microfone-rgb.webp",
