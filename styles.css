@@ -276,19 +276,20 @@ body.history-open{overflow:hidden}
 .history-note{margin-top:16px}
 @media (prefers-reduced-motion: reduce){.history-overlay,.history-drawer{animation:none}}
 
-/* Splash de abertura (só no carregamento frio; toque pula) */
-#splash{position:fixed;inset:0;z-index:60;background:#0A0A0A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:opacity .35s ease;animation:splashFailsafe .35s ease 2.2s forwards}
+/* Splash: mesmo fundo/posicao do icone do sistema, animacao continua */
+html,body{background:#0A0A0A;color-scheme:dark}
+#splash{position:fixed;inset:0;z-index:60;background:#0A0A0A;display:flex;align-items:center;justify-content:center;transition:opacity .45s ease;animation:splashFailsafe .45s ease 3.4s forwards;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #splash.splash-out{opacity:0;pointer-events:none}
 @keyframes splashFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
-.splash-logo{width:148px;height:148px}
-.splash-roof{transform-origin:256px 196px;animation:splashRoof .55s cubic-bezier(.22,1,.36,1) both}
-@keyframes splashRoof{from{opacity:0;transform:translateY(-46px)}to{opacity:1;transform:translateY(0)}}
-.splash-col{transform-box:fill-box;transform-origin:50% 100%;animation:splashCol .45s cubic-bezier(.22,1,.36,1) both}
-.splash-col.c1{animation-delay:.18s}.splash-col.c2{animation-delay:.26s}.splash-col.c3{animation-delay:.34s}.splash-col.c4{animation-delay:.42s}
-@keyframes splashCol{from{opacity:0;transform:translateY(34px) scaleY(.55)}to{opacity:1;transform:translateY(0) scaleY(1)}}
-.splash-base{transform-box:fill-box;transform-origin:50% 50%;animation:splashBase .45s cubic-bezier(.22,1,.36,1) .5s both}
-@keyframes splashBase{from{opacity:0;transform:scaleX(.35)}to{opacity:1;transform:scaleX(1)}}
-.splash-name{font-size:26px;font-weight:800;letter-spacing:.2px;animation:splashFade .5s ease .62s both}
-.splash-sub{color:var(--muted);font-size:15px;animation:splashFade .5s ease .76s both}
+.splash-logo{width:160px;height:160px;display:block}
+.splash-roof{transform-origin:256px 209px;animation:splashRoof .8s cubic-bezier(.22,1,.36,1) both}
+@keyframes splashRoof{from{transform:translateY(-14px)}to{transform:translateY(0)}}
+.splash-col{transform-box:fill-box;transform-origin:50% 100%;animation:splashCol .6s cubic-bezier(.22,1,.36,1) both}
+.splash-col.c1{animation-delay:.32s}.splash-col.c2{animation-delay:.48s}.splash-col.c3{animation-delay:.64s}.splash-col.c4{animation-delay:.8s}
+@keyframes splashCol{from{transform:translateY(10px) scaleY(.9)}to{transform:translateY(0) scaleY(1)}}
+.splash-base{transform-box:fill-box;transform-origin:50% 50%;animation:splashBase .6s cubic-bezier(.22,1,.36,1) .95s both}
+@keyframes splashBase{from{transform:scaleX(.94)}to{transform:scaleX(1)}}
+.splash-name{position:absolute;left:0;right:0;top:calc(50% + 98px);text-align:center;color:#fff;font-size:26px;font-weight:800;letter-spacing:.2px;animation:splashFade .65s ease 1.15s both}
+.splash-sub{position:absolute;left:0;right:0;top:calc(50% + 134px);text-align:center;color:#A1A1AA;font-size:15px;animation:splashFade .65s ease 1.32s both}
 @keyframes splashFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion: reduce){#splash{display:none}}
