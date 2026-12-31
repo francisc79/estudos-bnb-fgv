@@ -122,15 +122,18 @@ function touchDay(){
 function modState(id){ return state.modules[id] || {best:0, done:false, attempts:0}; }
 function isUnlocked(i){ return i===0 || modState(MODULES[i-1].id).done; }
 function allDone(){ return MODULES.every(m=>modState(m.id).done); }
-// Lições recolhíveis: estado por fase (array de booleanos). Estado antigo,
-// sem o campo, abre só a primeira lição; depois vale o que ele deixar
-// aberto/fechado, inclusive nenhuma aberta.
+// Lições recolhíveis em acordeão único: estado por fase (array de
+// booleanos) com no máximo uma aberta. Estado antigo, sem o campo, abre só
+// a primeira lição; estado antigo com várias abertas mantém só a primeira
+// aberta. Nenhuma aberta também é permitido.
 function normalizeLessonOpen(value){
   const out = {};
   if(!value || typeof value !== "object" || Array.isArray(value)) return out;
   MODULES.forEach(m=>{
-    if(Array.isArray(value[m.id]))
-      out[m.id] = m.lessons.map((_,i)=>value[m.id][i] === true);
+    if(Array.isArray(value[m.id])){
+      const firstOpen = value[m.id].findIndex(v=>v === true);
+      out[m.id] = m.lessons.map((_,i)=>i === firstOpen);
+    }
   });
   return out;
 }
@@ -148,11 +151,20 @@ function wireLessons(m){
       const body = document.getElementById(`lesson-body-${i}`);
       if(!card || !body || !m.lessons[i]) return;
       const openState = lessonOpenState(m);
-      openState[i] = !openState[i];
-      card.classList.toggle("open", openState[i]);
-      btn.setAttribute("aria-expanded", openState[i] ? "true" : "false");
-      body.setAttribute("aria-hidden", openState[i] ? "false" : "true");
-      if("inert" in body) body.inert = !openState[i];
+      const willOpen = !openState[i];
+      // Acordeão único: abrir uma fecha as outras da mesma fase;
+      // clicar na aberta fecha ela (todas recolhidas é permitido).
+      m.lessons.forEach((_,j)=>{ openState[j] = willOpen && j === i; });
+      app.querySelectorAll("[data-lesson-toggle]").forEach(otherBtn=>{
+        const j = Number(otherBtn.dataset.lessonToggle);
+        const otherCard = otherBtn.closest(".lesson");
+        const otherBody = document.getElementById(`lesson-body-${j}`);
+        if(!otherCard || !otherBody) return;
+        otherCard.classList.toggle("open", openState[j]);
+        otherBtn.setAttribute("aria-expanded", openState[j] ? "true" : "false");
+        otherBody.setAttribute("aria-hidden", openState[j] ? "false" : "true");
+        if("inert" in otherBody) otherBody.inert = !openState[j];
+      });
       snapshotSession();
     });
   });
