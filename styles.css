@@ -305,34 +305,16 @@ html,body{background:#0A0A0A;color-scheme:dark}
 @keyframes splashFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion: reduce){#splash{display:none}}
 
-/* Microfone RGB de podcast no card: luz troca de cor e reage à voz.
-   --mic-level (0..1) é atualizado pelo AnalyserNode durante o play;
-   pausado, a luz só respira devagar. */
-.player{--mic-level:0}
-.player-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.player-head-text{min-width:0}
-.player-head-text p{margin-bottom:12px}
-.pod-mic-wrap{flex:0 0 auto;width:72px;height:90px;margin:-6px -4px 2px 0;pointer-events:none}
-.pod-mic{width:100%;height:100%;display:block;overflow:visible;transform:scale(calc(1 + var(--mic-level)*.045));transform-origin:50% 55%;transition:transform .09s ease-out}
-.mic-glow{fill:#ff6a00;opacity:calc(.12 + var(--mic-level)*.45);transform-origin:42px 42px;animation:micHueGlow 9s linear infinite}
-.mic-arm{stroke:#3a3f47;stroke-width:3.2;stroke-linecap:round}
-.mic-joint{fill:#2a2d33;stroke:#4a4f58;stroke-width:1.4}
-.mic-mount{fill:none;stroke:#454b55;stroke-width:3.4;stroke-linecap:round}
-.mic-knob{fill:#2a2d33;stroke:#565d68;stroke-width:1.2}
-.mic-body{fill:#17181d;stroke:#3d434d;stroke-width:1.6}
-.mic-grille{fill:none;stroke:#3a404a;stroke-width:1.6}
-.mic-shine{fill:rgba(255,255,255,.10)}
-.mic-rgb{animation:micHueRgb 7s linear infinite}
-.mic-rgb-dot{fill:#ff6a00;animation:micHue 7s linear infinite;opacity:calc(.55 + var(--mic-level)*.45)}
-.mic-stem{stroke:#454b55;stroke-width:4;stroke-linecap:round}
-.mic-base{fill:#22252b;stroke:#3d434d;stroke-width:1.2}
-.player:not(.playing) .mic-glow{animation:micHueGlow 9s linear infinite,micBreathe 3.8s ease-in-out infinite}
-@keyframes micHue{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
-@keyframes micHueGlow{from{filter:blur(9px) hue-rotate(0deg)}to{filter:blur(9px) hue-rotate(360deg)}}
-@keyframes micHueRgb{from{filter:hue-rotate(0deg) drop-shadow(0 0 calc(2px + var(--mic-level)*9px) rgba(255,80,180,.85))}to{filter:hue-rotate(360deg) drop-shadow(0 0 calc(2px + var(--mic-level)*9px) rgba(255,80,180,.85))}}
-@keyframes micBreathe{0%,100%{opacity:.14;transform:scale(.94)}50%{opacity:.30;transform:scale(1.05)}}
+/* Microfone RGB realista no centro do card do podcast.
+   As cores fluem em degradê suave, igual aos microfones RGB,
+   sem sincronizar com o áudio. */
+.player-head-text p{margin-bottom:4px}
+.pod-mic-stage{position:relative;height:216px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse 70% 62% at 50% 58%,#14151c 0%,#0a0a0d 68%,transparent 100%);margin:2px 0 6px;pointer-events:none}
+.pod-mic-glow{position:absolute;left:50%;bottom:6px;width:280px;height:120px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(90deg,#00c2ff,#2563eb,#8b5cf6,#ff2e88,#ff6a00,#00c2ff);background-size:300% 100%;filter:blur(42px);opacity:.5;animation:podMicFlow 9s linear infinite}
+.pod-mic-img,.pod-mic-rgb{position:relative;height:212px;width:auto;display:block;-webkit-mask-image:radial-gradient(ellipse 78% 82% at 50% 48%,#000 62%,transparent 99%);mask-image:radial-gradient(ellipse 78% 82% at 50% 48%,#000 62%,transparent 99%)}
+.pod-mic-rgb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);mix-blend-mode:screen;opacity:.55;animation:podMicHue 9s linear infinite;-webkit-mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%);mask-image:linear-gradient(to bottom,transparent 53%,#000 57%,#000 63%,transparent 67%,transparent 82%,#000 86%,#000 91%,transparent 95%)}
+@keyframes podMicFlow{from{background-position:0% 50%}to{background-position:300% 50%}}
+@keyframes podMicHue{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){
-  .pod-mic{transform:none;transition:none}
-  .mic-glow,.mic-rgb,.mic-rgb-dot,.player:not(.playing) .mic-glow{animation:none}
-  .mic-glow{opacity:.22}
+  .pod-mic-glow,.pod-mic-rgb{animation:none}
 }

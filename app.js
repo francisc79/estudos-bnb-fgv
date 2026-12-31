@@ -294,101 +294,14 @@ function fmtTime(s){
 }
 
 
-// Microfone RGB de podcast: desenho próprio em SVG, luz que troca de cor
-// e reage ao nível da voz (AnalyserNode sobre o áudio que está tocando;
-// não é gravação e não pede permissão de microfone).
-function podcastMicSVG(){
-  return `<svg class="pod-mic" viewBox="0 0 84 104" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="micRgb" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#ff6a00"/><stop offset=".25" stop-color="#ff2e88"/>
-        <stop offset=".5" stop-color="#8b5cf6"/><stop offset=".75" stop-color="#00c2ff"/>
-        <stop offset="1" stop-color="#22e584"/>
-      </linearGradient>
-      <clipPath id="micCapsule"><rect x="27" y="10" width="30" height="54" rx="15"/></clipPath>
-    </defs>
-    <ellipse class="mic-glow" cx="42" cy="42" rx="26" ry="32"/>
-    <path class="mic-arm" d="M78 4 L56 16"/><circle class="mic-joint" cx="78" cy="4" r="3.5"/>
-    <path class="mic-mount" d="M17 36v16a25 25 0 0 0 50 0V36"/>
-    <circle class="mic-knob" cx="17" cy="52" r="3.2"/><circle class="mic-knob" cx="67" cy="52" r="3.2"/>
-    <rect class="mic-body" x="27" y="10" width="30" height="54" rx="15"/>
-    <g clip-path="url(#micCapsule)">
-      <path class="mic-grille" d="M24 19h36M24 25h36M24 31h36M24 37h36M24 43h36M34 8v40M42 8v40M50 8v40"/>
-      <rect class="mic-rgb" x="27" y="47" width="30" height="7" fill="url(#micRgb)"/>
-      <rect class="mic-shine" x="33" y="14" width="5" height="30" rx="2.5"/>
-    </g>
-    <circle class="mic-dot mic-rgb-dot" cx="42" cy="59" r="2.4"/>
-    <path class="mic-stem" d="M42 77v14"/>
-    <rect class="mic-base" x="24" y="91" width="36" height="6" rx="3"/>
-  </svg>`;
-}
-let podAudioCtx = null;
-function wireMicAnalyser(audio, playerEl){
-  if(!audio || !playerEl) return;
-  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let raf = 0, level = 0;
-  const setLevel = v=>playerEl.style.setProperty("--mic-level", v.toFixed(3));
-  const stopLoop = ()=>{
-    if(raf) cancelAnimationFrame(raf);
-    raf = 0; level = 0; setLevel(0);
-    playerEl.classList.remove("playing");
-  };
-  const loop = ()=>{
-    raf = 0;
-    if(audio.paused || audio.ended || !document.contains(audio)){ stopLoop(); return; }
-    try{
-      const an = audio._micAnalyser;
-      if(an){
-        const buf = audio._micBuf || (audio._micBuf = new Uint8Array(an.fftSize));
-        an.getByteTimeDomainData(buf);
-        let sum = 0;
-        for(let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum += v*v; }
-        const rms = Math.sqrt(sum/buf.length);
-        const target = Math.min(1, Math.max(0, (rms-0.008)*4.2));
-        level += (target-level)*(target>level?0.55:0.18);
-        setLevel(level);
-      }
-    }catch(e){ /* fallback silencioso: luz continua no modo suave */ }
-    raf = requestAnimationFrame(loop);
-  };
-  const start = ()=>{
-    playerEl.classList.add("playing");
-    if(reduced) return; // luz fixa suave, sem pulso
-    try{
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if(!AC) return;
-      if(!podAudioCtx) podAudioCtx = new AC();
-      if(podAudioCtx.state === "suspended") podAudioCtx.resume();
-      if(!audio._micSource){
-        const source = podAudioCtx.createMediaElementSource(audio);
-        const analyser = podAudioCtx.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.55;
-        source.connect(analyser);
-        analyser.connect(podAudioCtx.destination);
-        audio._micSource = source;
-        audio._micAnalyser = analyser;
-      }
-    }catch(e){
-      playerEl.classList.add("mic-fallback");
-      try{ if(audio._micSource && podAudioCtx) audio._micSource.connect(podAudioCtx.destination); }catch(_){}
-      return;
-    }
-    if(!raf) raf = requestAnimationFrame(loop);
-  };
-  audio._micStart = start;
-  audio.addEventListener("play", start);
-  audio.addEventListener("pause", stopLoop);
-  audio.addEventListener("ended", stopLoop);
-}
-
 function renderModule(id, restoreScroll){
   const m = MODULES.find(x=>x.id===id);
   view={name:"module", id}; setNav("home");
   const st = modState(id);
   let html = `<button class="back" id="backBtn">${ic("arrow-left",20)} Voltar à trilha</button>
     <h2 class="section">Fase ${m.num} — ${esc(m.title)}</h2>
-    <div class="player"><div class="player-head"><div class="player-head-text"><h3>${ic("headphones",22)} Podcast da fase</h3><p>${esc(m.podcastTitle)} · voz de professor</p></div><div class="pod-mic-wrap" aria-hidden="true">${podcastMicSVG()}</div></div>
+    <div class="player"><div class="player-head-text"><h3>${ic("headphones",22)} Podcast da fase</h3><p>${esc(m.podcastTitle)} · voz de professor</p></div>
+      <div class="pod-mic-stage" aria-hidden="true"><div class="pod-mic-glow"></div><img class="pod-mic-img" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"><img class="pod-mic-rgb" src="assets/microfone-rgb.webp" alt="" loading="lazy" decoding="async"></div>
       <audio id="pod" src="${m.podcast}" preload="metadata"></audio>
       <div class="player-controls">
         <button class="play-btn" id="playBtn" aria-label="Ouvir podcast">${ic("play",30)}</button>
@@ -578,12 +491,11 @@ function wireVideos(root){
 
 function wirePlayer(moduleId){
   const audio = document.getElementById("pod");
-  wireMicAnalyser(audio, audio.closest(".player"));
   const play = document.getElementById("playBtn");
   const seek = document.getElementById("seek");
   const cur = document.getElementById("cur"), dur = document.getElementById("dur");
   play.addEventListener("click", ()=>{
-    if(audio.paused){ if(audio._micStart)audio._micStart(); const pr=audio.play(); if(pr&&pr.catch)pr.catch(()=>{}); play.innerHTML=ic("pause",30); play.setAttribute("aria-label","Pausar podcast"); }
+    if(audio.paused){ const pr=audio.play(); if(pr&&pr.catch)pr.catch(()=>{}); play.innerHTML=ic("pause",30); play.setAttribute("aria-label","Pausar podcast"); }
     else { audio.pause(); play.innerHTML=ic("play",30); play.setAttribute("aria-label","Ouvir podcast"); }
   });
   const savedAudio = (state.audio||{})[moduleId] || {};
